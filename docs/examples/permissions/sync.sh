@@ -2,8 +2,16 @@
 # Sync one resource's permission catalog, descriptions and roles from a manifest.
 # Idempotent; see docs/guides/applications/permissions-as-code.md.
 #
-#   IAMKIT_URL=… MGMT=ik_mgmt_… ENVIRONMENT=<environment id> \
+#   IAMKIT_URL=… KEY=ik_key_… ENVIRONMENT=<environment id> \
 #   AUDIENCE=https://api.example.com bash sync.sh [--dry-run] [--prune]
+#
+# KEY is the credential, picked by its prefix:
+#   ik_key_…  a machine user's API key for the environment's IAM resource
+#             (recommended, e.g. in CI): sent as a bearer to /api/v1, limited to
+#             this environment and to iam:resources:read/write and
+#             iam:roles:read/write.
+#   ik_mgmt_… a management key (workspace operator, every environment): sent as
+#             X-API-Key to /management/v1. MGMT is still read when KEY is unset.
 #
 # Variables: MANIFEST [permissions.json next to this script]; AUDIENCE is used
 # only when the resource (found by prefix) does not exist yet — prefix and
@@ -14,11 +22,17 @@
 # from the catalog strips it from every role, grant and service account at once
 # and deletes its descriptions. Prune only once no deployed code checks it.
 # Roles not in the manifest are left alone.
-# Never enable shell tracing: the management key is in play.
+# Never enable shell tracing: a secret key is in play.
 set -euo pipefail
 : "${IAMKIT_URL:?Set IAMKIT_URL}"
-: "${MGMT:?Set MGMT to a private management key}"
+KEY=${KEY:-${MGMT:-}}
+: "${KEY:?Set KEY to a machine user API key (ik_key_…) or a management key (ik_mgmt_…)}"
 : "${ENVIRONMENT:?Set ENVIRONMENT to the environment id}"
+case "$KEY" in
+  ik_key_*) base=/api/v1 auth="Authorization: Bearer $KEY" ;;
+  ik_mgmt_*) base=/management/v1 auth="X-API-Key: $KEY" ;;
+  *) printf 'KEY must start with ik_key_ (machine user API key) or ik_mgmt_ (management key)\n' >&2; exit 2 ;;
+esac
 MANIFEST=${MANIFEST:-$(dirname "$0")/permissions.json}
 dry_run=0 prune=0
 for arg in "$@"; do
@@ -41,10 +55,12 @@ problems=$(jq -r '
   | .[]' "$MANIFEST")
 [[ -z "$problems" ]] || { printf 'invalid manifest:\n%s\n' "$problems" >&2; exit 1; }
 
-e="${IAMKIT_URL%/}/management/v1/environments/$ENVIRONMENT"
+e="${IAMKIT_URL%/}$base/environments/$ENVIRONMENT"
+# The key header is read from a file descriptor, so it never shows in the
+# process list.
 api() {
   curl --fail-with-body --silent --show-error --request "$1" "$e$2" \
-    -H "X-API-Key: $MGMT" -H 'Content-Type: application/json' --data-binary @-
+    -H @<(printf '%s\n' "$auth") -H 'Content-Type: application/json' --data-binary @-
 }
 # write: changes only; a dry run sends nothing and returns a placeholder id.
 write() {

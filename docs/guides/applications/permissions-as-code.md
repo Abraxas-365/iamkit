@@ -113,7 +113,7 @@ creates what is missing and updates what changed. The
 the descriptions and the roles of one resource:
 
 ```sh
-IAMKIT_URL=https://iam.example.com MGMT=ik_mgmt_… ENVIRONMENT=<environment id> \
+IAMKIT_URL=https://iam.example.com KEY=ik_key_… ENVIRONMENT=<environment id> \
 AUDIENCE=https://api.example.com bash docs/examples/permissions/sync.sh --dry-run
 ```
 
@@ -138,6 +138,67 @@ manifest as the only place you edit them.
 Service accounts have no route for changing their permissions. If your
 manifest changes a service account's permissions, revoke it and create it
 again, which issues a new secret.
+
+### Choose the key
+
+The script takes either of two credentials in `KEY` and picks the API by the
+prefix. Both do the same sync; they differ in what a leaked key can do.
+
+| | Machine user API key (recommended) | Management key |
+| --- | --- | --- |
+| Value | `ik_key_…` | `ik_mgmt_…` |
+| Sent to | [permission-scoped API](../../reference/api/scoped-iam.md) `/api/v1`, `Authorization: Bearer` | management API `/management/v1`, `X-API-Key` |
+| Reaches | one environment | every environment of the workspace |
+| May do | only the four permissions below | everything the operator's role allows: operators, users, keys, settings |
+| In the event log | the machine user | the operator |
+| Revoke | the key, without touching anyone else | the operator's key |
+| Use for | CI and every unattended run | a one-off run from your own machine |
+
+**Use a machine user API key in CI.** If a pipeline secret leaks, a management
+key hands over the whole workspace; a machine key reaches only the resources
+and roles of one environment, and you revoke it on its own.
+
+#### Recommended: a machine user API key
+
+Give the sync a [machine user](../machines/machine-users.md), one per
+environment, with an [API key](../machines/api-keys.md#machine-keys) for the
+environment's IAM resource and only these permissions:
+
+| Permission | Used for |
+| --- | --- |
+| `iam:resources:read`, `iam:roles:read` | reading the resource, its descriptions and roles (`--dry-run`) |
+| `iam:resources:write`, `iam:roles:write` | changing them |
+
+Set it up once per environment with the CLI (or the console):
+
+```sh
+iam resources list                       # the IAM resource has prefix "iam"
+iam machine-users create --name permissions-sync --home-organization <org id>
+iam applications resources link --app <application id> --resource <IAM resource id>   # if not linked yet
+iam grants set --org <org id> --user <machine user id> --resource <IAM resource id> \
+  --permissions iam:resources:read,iam:resources:write,iam:roles:read,iam:roles:write
+iam machine-users api-keys create <machine user id> --name ci \
+  --org <org id> --app <application id> --resource <IAM resource id> --expires-in 2160h
+```
+
+The key's value is shown once: store it as a CI secret and pass it as
+`KEY=ik_key_…`. A second machine user with only the two read permissions is
+enough for `--dry-run` on pull requests: its run is refused with 403 at the
+first write, before anything changes. A key used in another environment is
+refused with 403, and a revoked key stops the pipeline at once with 401.
+
+#### Also possible: a management key
+
+```sh
+IAMKIT_URL=https://iam.example.com KEY=ik_mgmt_… ENVIRONMENT=<environment id> \
+AUDIENCE=https://api.example.com bash docs/examples/permissions/sync.sh --dry-run
+```
+
+Create it with `iam keys create --expires-in 24h`. It works, but it is the
+operator's own authority over the whole workspace, so keep it to runs you
+start yourself, give it a short lifetime and revoke it afterwards
+(`iam keys revoke <key id>`). Don't store it in CI. The older variable name
+`MGMT=` is still read.
 
 ## Order changes around deployments
 
@@ -167,5 +228,6 @@ again, which issues a new secret.
 3. Route guards and frontend checks use only the generated constants and types.
 4. Drift tests in CI.
 5. One idempotent sync script with `--dry-run` and `--prune`, used for every
-   environment.
+   environment, run in CI with a machine user key per environment, not a
+   management key.
 6. The deploy order above, written down in your repository's contributor notes.
