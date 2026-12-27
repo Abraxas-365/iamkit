@@ -60,7 +60,7 @@ it('creates a user schema and reports non-conforming profiles', async () => {
   const u = userEvent.setup()
   open('user-schema')
   expect(await screen.findByText('No user schema')).toBeTruthy()
-  await u.click(screen.getByRole('button', { name: 'Create schema' }))
+  await u.click(screen.getByRole('button', { name: 'Edit JSON' }))
   const text = await screen.findByLabelText('Schema')
   fireEvent.change(text, { target: { value: '[1]' } })
   await u.click(screen.getByRole('button', { name: 'Save' }))
@@ -70,6 +70,55 @@ it('creates a user schema and reports non-conforming profiles', async () => {
   await waitFor(() => expect(calls).toEqual([{ method: 'PUT', path: `${env}/user-schema`, body: { schema: { type: 'object', properties: { department: { type: 'string', 'x-iamkit-claim': 'department', 'x-iamkit-self': 'read' } } } } }]))
   const row = (await screen.findAllByText('department', { selector: 'td' }))[0].closest('tr')!
   expect(within(row).getByText('Read')).toBeTruthy()
+})
+
+it('adds the first attribute with the form and warns about user-chosen claims', async () => {
+  const u = userEvent.setup()
+  open('user-schema')
+  await u.click(await screen.findByRole('button', { name: 'Add attribute' }))
+  await u.type(await screen.findByLabelText('Name'), '1st')
+  await u.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText(/must start with a letter/)).toBeTruthy()
+  await u.clear(screen.getByLabelText('Name'))
+  await u.type(screen.getByLabelText('Name'), 'language')
+  await u.selectOptions(screen.getByLabelText('Type'), 'One of a list')
+  await u.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText('Add at least one allowed value.')).toBeTruthy()
+  await u.type(screen.getByLabelText('Allowed values'), 'en,es{Enter}')
+  await u.type(screen.getByLabelText(/Token claim/), 'lang')
+  expect(screen.queryByText(/Never use it to decide permissions/)).toBeNull()
+  await u.click(screen.getByRole('radio', { name: /The user edits it/ }))
+  expect(screen.getByText(/Never use it to decide permissions/)).toBeTruthy()
+  await u.click(screen.getByRole('switch', { name: 'Required' }))
+  expect(calls).toEqual([])
+  await u.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(calls).toEqual([{ method: 'PUT', path: `${env}/user-schema`, body: { schema: {
+    type: 'object', additionalProperties: false, required: ['language'],
+    properties: { language: { type: 'string', enum: ['en', 'es'], 'x-iamkit-self': 'write', 'x-iamkit-claim': 'lang' } },
+  } } }]))
+  expect(await screen.findByText('set by the user')).toBeTruthy()
+
+  await u.click(screen.getByRole('button', { name: 'Add attribute' }))
+  await u.type(await screen.findByLabelText('Name'), 'language')
+  await u.click(screen.getByRole('button', { name: 'Save' }))
+  expect(await screen.findByText('An attribute named language already exists.')).toBeTruthy()
+  expect(calls).toHaveLength(1)
+})
+
+it('edits and deletes one attribute without touching the rest of the schema', async () => {
+  const custom = { type: 'string', pattern: '^[A-Z]{3}$', description: 'Office code' }
+  schema = { version: 3, schema: { type: 'object', $defs: { x: {} }, required: ['nickname', 'office'], properties: { nickname: { type: 'string', maxLength: 40 }, office: custom } } }
+  const u = userEvent.setup()
+  open('user-schema')
+  await u.click(await screen.findByRole('button', { name: 'Edit office' }))
+  expect((await screen.findByLabelText('Type') as HTMLSelectElement).value).toBe('custom')
+  expect(screen.queryByLabelText('Name')).toBeNull()
+  await u.click(screen.getByRole('radio', { name: /The user sees it/ }))
+  await u.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(calls[0]?.body).toEqual({ schema: { type: 'object', $defs: { x: {} }, required: ['nickname', 'office'], properties: { nickname: { type: 'string', maxLength: 40 }, office: { ...custom, 'x-iamkit-self': 'read' } } } }))
+  await u.click(await screen.findByRole('button', { name: 'Delete nickname' }))
+  await u.click(await screen.findByRole('button', { name: 'Delete' }))
+  await waitFor(() => expect(calls[1]?.body).toEqual({ schema: { type: 'object', $defs: { x: {} }, required: ['office'], properties: { office: { ...custom, 'x-iamkit-self': 'read' } } } }))
 })
 
 it('edits user metadata per key and patches the profile with removals', async () => {

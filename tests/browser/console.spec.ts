@@ -55,6 +55,45 @@ test("users: create, open, edit, history", async ({ page }) => {
   await expect(history.getByText("Console Renamed").first()).toBeVisible();
 });
 
+test("user schema: every attribute type of the form is accepted", async ({ page }) => {
+  await page.goto(environmentURL(f, "user-schema"));
+  await ready(page);
+  const kinds = ["Text", "One of a list", "Email address", "Link (https)", "Date", "Whole number", "Decimal number", "Yes or no", "List of texts"];
+  for (const [i, kind] of kinds.entries()) {
+    await page.getByRole("button", { name: "Add attribute" }).click();
+    const d = await dialog(page, "Add attribute");
+    await d.getByLabel("Name", { exact: true }).fill(`attribute_${i}`);
+    await d.getByLabel("Type", { exact: true }).selectOption({ label: kind });
+    if (kind === "Text") await d.getByLabel(/Maximum length/).fill("40");
+    if (kind === "One of a list") {
+      await d.getByLabel("Allowed values").fill("sales,support");
+      await d.getByLabel(/Token claim/).fill("team");
+      await d.getByRole("radio", { name: /The user edits it/ }).check();
+      await expect(d.getByText(/Never use it to decide permissions/)).toBeVisible();
+    }
+    await d.locator("button[type=submit]").click();
+    await expect(d).toBeHidden();
+    await expect(page.locator("#content").getByRole("button", { name: `Edit attribute_${i}` })).toBeVisible();
+  }
+  // A reserved claim is the server's refusal, shown in the dialog.
+  await page.getByRole("button", { name: "Edit attribute_0" }).click();
+  const edit = await dialog(page, "Edit attribute_0");
+  await expect(edit.getByLabel(/Maximum length/)).toHaveValue("40");
+  await edit.getByLabel(/Token claim/).fill("email");
+  await edit.locator("button[type=submit]").click();
+  await expect(edit.getByRole("alert")).toContainText("unreserved claim name");
+  await edit.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Delete attribute_0" }).click();
+  await (await dialog(page, "Delete attribute_0?")).getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByRole("button", { name: "Edit attribute_0" })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Edit attribute_8" })).toBeVisible();
+  // The other journeys expect an environment without a schema.
+  await page.getByRole("button", { name: "Delete schema" }).click();
+  await (await dialog(page, "Delete the user schema?")).getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("No user schema")).toBeVisible();
+});
+
 test("organizations, applications and resources list the seeded data", async ({ page }) => {
   for (const [path, heading, text] of [["organizations", "Organizations", "Acme"], ["applications", "Applications", "Shop"], ["resources", "Resources & scopes", "Shop API"]]) {
     await page.goto(environmentURL(f, path));

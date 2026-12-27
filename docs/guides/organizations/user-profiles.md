@@ -270,8 +270,20 @@ The Go SDK's `authclient` has `StartPhoneVerification`, `VerifyPhone` and
 ## Console, CLI and SDK
 
 The console's user page lists metadata keys (add, edit, delete one at a time)
-and profile attributes; **Users & access › User schema** edits the schema and
-shows each property's type and annotations.
+and profile attributes. **Users & access › User schema** lists each attribute
+with who can use it and its claim. **Add attribute** asks for a name, a type
+(text, one of a list, email, link, date, number, yes or no, list of texts), who
+sees or edits it, whether it is required and an optional claim, and writes the
+JSON Schema for you. It warns when an attribute is both edited by the user and
+released as a claim: users choose that value, so never decide access with it.
+The first attribute creates a schema that refuses undeclared ones
+(`additionalProperties: false`).
+
+**Edit JSON** opens the whole schema for rules the form does not offer, such as
+`pattern` or `$ref`. The form keeps such rules when you change the rest of the
+attribute. Deleting an attribute from the schema leaves the stored values; with
+`additionalProperties: false` those profiles must drop the value on their next
+change.
 
 ```sh
 iam users metadata set $USER plan '"gold"'   # VALUE is JSON, else a plain string

@@ -4,6 +4,14 @@ Changes that can affect existing deployments, newest first. Each entry lists
 its **incompatible changes** first: what behaved differently before, and what
 to do about it.
 
+## Unreleased — User schema form
+
+### Added
+
+- The console's **User schema** page adds, edits and deletes attributes with a
+  form, and warns when an attribute is both edited by the user and released as
+  a claim. **Edit JSON** (before: **Edit schema**) still opens the whole schema.
+
 ## Unreleased — Delivery status of every email
 
 ### Fixed
