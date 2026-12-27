@@ -4,6 +4,15 @@ Changes that can affect existing deployments, newest first. Each entry lists
 its **incompatible changes** first: what behaved differently before, and what
 to do about it.
 
+## Unreleased — Delivery status of every email
+
+### Fixed
+
+- Security alerts and waitlist emails now appear as the last delivery attempt
+  or failure in `GET …/delivery/status` and the console's **Notifications**
+  page. The emails were sent, but recording them failed with a warning in the
+  log. Migration `029_delivery_activity_purposes` widens the constraints.
+
 ## Unreleased — Profile at sign-up
 
 ### Incompatible changes

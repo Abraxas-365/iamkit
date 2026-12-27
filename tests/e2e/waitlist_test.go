@@ -95,6 +95,9 @@ func TestWaitlistSignupURLAllowlist(t *testing.T) {
 	if len(seen) != 2 {
 		t.Fatalf("approval mails: %v", seen)
 	}
+	if last, _ := e.Must("GET", e.Base+"/delivery/status", e.Owner, nil, 200).JSON["last_attempt"].(map[string]any); last["purpose"] != "waitlist_approved" {
+		t.Fatalf("delivery status does not show the approval email: %v", last)
+	}
 	// Saving the policy with the stored (now unlisted) page unchanged is
 	// allowed (it must not block unrelated edits); changing to another
 	// unlisted page is refused.
