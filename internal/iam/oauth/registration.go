@@ -33,6 +33,10 @@ type ClientView struct {
 	// initiated logins (IdP-initiated SAML): IAMKit redirects there with
 	// iss, connection_id and organization_id (empty: none).
 	InitiateLoginURI string `json:"initiate_login_uri"`
+	// DeviceUI is where users approve the client's device authorizations:
+	// hosted (IAMKit's /hosted/device) or custom (DeviceVerificationURI).
+	DeviceUI              string `json:"device_ui"`
+	DeviceVerificationURI string `json:"device_verification_uri"`
 	// GrantTypes are the grants the client may use at the token endpoint.
 	GrantTypes []string `json:"grant_types"`
 	// AllowedOrigins may call the browser-facing endpoints with CORS
@@ -75,8 +79,13 @@ type Registration struct {
 	// InitiateLoginURI is the sign-in endpoint IdP-initiated SAML logins
 	// are sent to (https, or http on loopback; empty: none).
 	InitiateLoginURI string `json:"initiate_login_uri"`
+	// DeviceUI is hosted (default) or custom: the client's own device
+	// approval page, DeviceVerificationURI (required then). The device
+	// grant needs hosted_login or device_ui custom.
+	DeviceUI              string `json:"device_ui"`
+	DeviceVerificationURI string `json:"device_verification_uri"`
 	// GrantTypes default to authorization_code and refresh_token; the
-	// device grant needs hosted_login. A client without authorization_code
+	// device grant needs hosted_login or device_ui custom. A client without authorization_code
 	// needs no redirect URIs.
 	GrantTypes []string `json:"grant_types"`
 	// AllowedOrigins are browser origins (scheme://host[:port]) allowed to
@@ -105,6 +114,11 @@ type ClientUpdate struct {
 	BackchannelLogoutSessionRequired *bool   `json:"backchannel_logout_session_required"`
 	// InitiateLoginURI "" turns third-party initiated login off.
 	InitiateLoginURI *string `json:"initiate_login_uri"`
+	// DeviceUI switches between IAMKit's device approval page (hosted) and
+	// the client's own (custom, which needs a DeviceVerificationURI saved
+	// or given); DeviceVerificationURI "" clears the saved URI.
+	DeviceUI              *string `json:"device_ui"`
+	DeviceVerificationURI *string `json:"device_verification_uri"`
 	// GrantTypes replaces the client's grants (checked with its hosted
 	// login setting and redirect URIs by the service).
 	GrantTypes *[]string `json:"grant_types"`
@@ -154,8 +168,8 @@ func (u ClientUpdate) Apply(current identity.ClientAuth) identity.ClientAuth {
 }
 
 func (u ClientUpdate) Validate() error {
-	if u.HostedLogin == nil && u.Redirects == nil && u.PostLogoutRedirects == nil && u.AccessTokenFormat == nil && u.BackchannelLogoutURI == nil && u.BackchannelLogoutSessionRequired == nil && u.InitiateLoginURI == nil && u.GrantTypes == nil && u.AllowedOrigins == nil && u.ConsentPolicy == nil && !u.Authentication() {
-		return errx.Validation("hosted_login, redirect_uris, post_logout_redirect_uris, access_token_format, backchannel_logout_uri, initiate_login_uri, grant_types, allowed_origins, consent_policy or token_endpoint_auth_method is required")
+	if u.HostedLogin == nil && u.Redirects == nil && u.PostLogoutRedirects == nil && u.AccessTokenFormat == nil && u.BackchannelLogoutURI == nil && u.BackchannelLogoutSessionRequired == nil && u.InitiateLoginURI == nil && u.DeviceUI == nil && u.DeviceVerificationURI == nil && u.GrantTypes == nil && u.AllowedOrigins == nil && u.ConsentPolicy == nil && !u.Authentication() {
+		return errx.Validation("hosted_login, redirect_uris, post_logout_redirect_uris, access_token_format, backchannel_logout_uri, initiate_login_uri, device_ui, device_verification_uri, grant_types, allowed_origins, consent_policy or token_endpoint_auth_method is required")
 	}
 	if u.ConsentPolicy != nil {
 		if err := ValidateConsentPolicy(*u.ConsentPolicy); err != nil {
@@ -169,6 +183,16 @@ func (u ClientUpdate) Validate() error {
 	}
 	if u.InitiateLoginURI != nil {
 		if err := ValidateInitiateLoginURI(*u.InitiateLoginURI); err != nil {
+			return err
+		}
+	}
+	if u.DeviceUI != nil {
+		if err := ValidateDeviceUI(*u.DeviceUI); err != nil {
+			return err
+		}
+	}
+	if u.DeviceVerificationURI != nil {
+		if err := ValidateDeviceVerificationURI(*u.DeviceVerificationURI); err != nil {
 			return err
 		}
 	}
@@ -194,10 +218,11 @@ func (r Registration) Grants() []string {
 }
 
 // ValidateClientShape checks the settings that depend on each other: the
-// grant types against hosted login, and redirect URIs for the
+// grant types against hosted login and the device approval page (the
+// device grant needs one of them), and redirect URIs for the
 // authorization code grant.
-func ValidateClientShape(grants []string, hostedLogin bool, redirects []string) error {
-	if err := ValidateGrantTypes(grants, hostedLogin); err != nil {
+func ValidateClientShape(grants []string, hostedLogin bool, deviceUI string, redirects []string) error {
+	if err := ValidateGrantTypes(grants, hostedLogin || deviceUI == DeviceUICustom); err != nil {
 		return err
 	}
 	for _, g := range grants {
@@ -218,7 +243,7 @@ func (r Registration) Validate() error {
 	if r.GrantTypes != nil && len(r.GrantTypes) == 0 {
 		return errx.Validation("grant_types must not be empty")
 	}
-	if err := ValidateClientShape(r.Grants(), r.HostedLogin, r.Redirects); err != nil {
+	if err := ValidateClientShape(r.Grants(), r.HostedLogin, r.DeviceUI, r.Redirects); err != nil {
 		return err
 	}
 	if err := ValidateExchangeClient(r.Grants(), r.Public); err != nil {
@@ -233,6 +258,9 @@ func (r Registration) Validate() error {
 		return err
 	}
 	if err := ValidateInitiateLoginURI(r.InitiateLoginURI); err != nil {
+		return err
+	}
+	if err := ValidateDeviceSettings(r.DeviceUI, r.DeviceVerificationURI); err != nil {
 		return err
 	}
 	if _, err := Origins(r.AllowedOrigins); err != nil {

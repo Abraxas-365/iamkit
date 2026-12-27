@@ -36,6 +36,10 @@ type Client struct {
 	// InitiateLoginURI is the client's sign-in endpoint for third-party
 	// initiated logins (empty: none).
 	InitiateLoginURI string
+	// DeviceUI is DeviceUIHosted (default) or DeviceUICustom;
+	// DeviceVerificationURI is the client's own approval page (custom).
+	DeviceUI              string
+	DeviceVerificationURI string
 	// Protected is the protected resource behind the client's resource
 	// (nil: none, or inactive): the target of RFC 8707 resource requests.
 	Protected *ProtectedTarget

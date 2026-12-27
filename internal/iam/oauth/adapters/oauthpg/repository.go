@@ -31,6 +31,8 @@ type clientRow struct {
 	TokenFormat string                 `db:"access_token_format"`
 	Grants      pq.StringArray         `db:"grant_types"`
 	Initiate    string                 `db:"initiate_login_uri"`
+	DeviceUI    string                 `db:"device_ui"`
+	DeviceURI   string                 `db:"device_verification_uri"`
 	Source      string                 `db:"source"`
 	ExternalID  sql.NullString         `db:"external_id"`
 	Name        string                 `db:"client_name"`
@@ -104,14 +106,14 @@ func (r *Repository) findClient(ctx context.Context, environment identity.Enviro
 	var row clientRow
 	// An external client exists only through its protected resource: it is
 	// found while that resource is active.
-	err := r.db.GetContext(ctx, &row, `SELECT c.id,c.environment_id,c.application_id,c.resource_id,c.redirect_uris,c.public,c.secret_hash,c.hosted_login,c.post_logout_redirect_uris,c.token_endpoint_auth_method,c.token_endpoint_auth_signing_alg,c.jwks,c.jwks_uri,c.access_token_format,c.grant_types,c.initiate_login_uri,c.source,c.external_id,c.client_name,c.logo_uri,c.admission,c.admission_expires_at,c.metadata_fetched_at,c.loopback_any_port,c.consent_policy,c.preset,r.audience,r.permissions,`+allowsSource+` AS allow_client_metadata,`+targetColumns+` FROM oauth_clients c JOIN applications a ON a.id=c.application_id AND a.environment_id=c.environment_id JOIN resources r ON r.id=c.resource_id AND r.environment_id=c.environment_id LEFT JOIN protected_resources pr ON pr.resource_id=c.resource_id AND pr.environment_id=c.environment_id AND pr.application_id=c.application_id AND pr.active AND (c.protected_resource_id IS NULL OR pr.id=c.protected_resource_id) LEFT JOIN protected_resource_policies pp ON pp.environment_id=c.environment_id WHERE c.id=$1 AND c.environment_id=$2 AND c.source = ANY($3) AND c.active AND a.active AND (c.protected_resource_id IS NULL OR pr.id IS NOT NULL)`, id, environment, pq.StringArray(sources))
+	err := r.db.GetContext(ctx, &row, `SELECT c.id,c.environment_id,c.application_id,c.resource_id,c.redirect_uris,c.public,c.secret_hash,c.hosted_login,c.post_logout_redirect_uris,c.token_endpoint_auth_method,c.token_endpoint_auth_signing_alg,c.jwks,c.jwks_uri,c.access_token_format,c.grant_types,c.initiate_login_uri,c.device_ui,c.device_verification_uri,c.source,c.external_id,c.client_name,c.logo_uri,c.admission,c.admission_expires_at,c.metadata_fetched_at,c.loopback_any_port,c.consent_policy,c.preset,r.audience,r.permissions,`+allowsSource+` AS allow_client_metadata,`+targetColumns+` FROM oauth_clients c JOIN applications a ON a.id=c.application_id AND a.environment_id=c.environment_id JOIN resources r ON r.id=c.resource_id AND r.environment_id=c.environment_id LEFT JOIN protected_resources pr ON pr.resource_id=c.resource_id AND pr.environment_id=c.environment_id AND pr.application_id=c.application_id AND pr.active AND (c.protected_resource_id IS NULL OR pr.id=c.protected_resource_id) LEFT JOIN protected_resource_policies pp ON pp.environment_id=c.environment_id WHERE c.id=$1 AND c.environment_id=$2 AND c.source = ANY($3) AND c.active AND a.active AND (c.protected_resource_id IS NULL OR pr.id IS NOT NULL)`, id, environment, pq.StringArray(sources))
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, errx.NotFound("OAuth client not found")
 	}
 	if err != nil {
 		return nil, errx.Wrap(err, "load OAuth client", errx.TypeInternal)
 	}
-	return &oauth.Client{ID: row.ID, Environment: row.Environment, Application: row.Application, Resource: row.Resource, Audience: row.Audience, Redirects: []string(row.Redirects), Public: row.Public, Secret: row.Secret, HostedLogin: row.HostedLogin, PostLogoutRedirects: []string(row.PostLogout), Auth: row.auth(), AccessTokenFormat: row.TokenFormat, GrantTypes: []string(row.Grants), InitiateLoginURI: row.Initiate, Protected: row.target(),
+	return &oauth.Client{ID: row.ID, Environment: row.Environment, Application: row.Application, Resource: row.Resource, Audience: row.Audience, Redirects: []string(row.Redirects), Public: row.Public, Secret: row.Secret, HostedLogin: row.HostedLogin, PostLogoutRedirects: []string(row.PostLogout), Auth: row.auth(), AccessTokenFormat: row.TokenFormat, GrantTypes: []string(row.Grants), InitiateLoginURI: row.Initiate, DeviceUI: row.DeviceUI, DeviceVerificationURI: row.DeviceURI, Protected: row.target(),
 		Source: row.Source, ExternalID: row.ExternalID.String, Name: row.Name, LogoURI: row.LogoURI, Admission: row.Admission, AdmissionExpiresAt: row.Expires, MetadataFetched: row.Fetched.Time, LoopbackAnyPort: row.AnyPort, ConsentPolicy: row.Consent, Preset: row.Preset,
 		// The server stopped taking clients of the row's source (M-2).
 		Disabled: row.Source != oauth.SourceRegistered && !row.AllowMeta.Bool}, nil

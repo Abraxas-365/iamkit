@@ -10,6 +10,7 @@ import (
 	"github.com/Abraxas-365/iamkit/internal/iam/event/adapters/eventpg"
 	"github.com/Abraxas-365/iamkit/internal/iam/oauth"
 	"github.com/Abraxas-365/iamkit/internal/identity"
+	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
 )
 
@@ -27,8 +28,17 @@ func (r *Repository) CreateDevice(ctx context.Context, client *oauth.Client, dev
 // PendingDevice finds a pending, unexpired device of a live client (its
 // application name for the confirmation page).
 func (r *Repository) PendingDevice(ctx context.Context, userHash []byte) (oauth.Device, error) {
+	return r.pendingDevice(ctx, `d.user_hash=$1`, userHash)
+}
+
+// DeviceByHash is PendingDevice by the device code's hash.
+func (r *Repository) DeviceByHash(ctx context.Context, deviceHash []byte) (oauth.Device, error) {
+	return r.pendingDevice(ctx, `d.device_hash=$1`, deviceHash)
+}
+
+func (r *Repository) pendingDevice(ctx context.Context, where string, hash []byte) (oauth.Device, error) {
 	var row oauth.Device
-	err := r.db.GetContext(ctx, &row, `SELECT `+deviceColumns+`,a.name AS application_name FROM oauth_device_codes d JOIN oauth_clients c ON c.id=d.client_id AND c.environment_id=d.environment_id AND c.active JOIN applications a ON a.id=c.application_id AND a.environment_id=c.environment_id AND a.active WHERE d.user_hash=$1 AND d.status='pending' AND d.expires_at>now()`, userHash)
+	err := r.db.GetContext(ctx, &row, `SELECT `+deviceColumns+`,a.name AS application_name,c.device_ui FROM oauth_device_codes d JOIN oauth_clients c ON c.id=d.client_id AND c.environment_id=d.environment_id AND c.active JOIN applications a ON a.id=c.application_id AND a.environment_id=c.environment_id AND a.active WHERE `+where+` AND d.status='pending' AND d.expires_at>now()`, hash)
 	if errors.Is(err, sql.ErrNoRows) {
 		return oauth.Device{}, errx.NotFound("device code not found")
 	}
@@ -40,6 +50,27 @@ func (r *Repository) PendingDevice(ctx context.Context, userHash []byte) (oauth.
 func (r *Repository) SaveDeviceTicket(ctx context.Context, ticketHash, bindingHash []byte, client *oauth.Client, deviceHash []byte) error {
 	_, err := r.db.ExecContext(ctx, `INSERT INTO oauth_authorizations(secret_hash,environment_id,client_id,binding_hash,request_form,expires_at,device_hash) SELECT $1,$2,$3,$4,'',LEAST(d.expires_at, now()+make_interval(secs => $6)),$5 FROM oauth_device_codes d WHERE d.device_hash=$5 AND d.status='pending'`, ticketHash, client.Environment, client.ID, bindingHash, deviceHash, ticketTTL())
 	return failure(err)
+}
+
+// DenyDeviceTicket refuses a device ticket's pending device and spends the
+// ticket together: the ticket's device row is the one denied, whatever code
+// it carries.
+func (r *Repository) DenyDeviceTicket(ctx context.Context, ticketHash, deviceHash []byte) error {
+	return eventpg.Tx(ctx, r.db, func(tx *sqlx.Tx) error {
+		res, err := tx.ExecContext(ctx, `UPDATE oauth_device_codes SET status='denied' WHERE device_hash=$1 AND status='pending' AND expires_at>now()`, deviceHash)
+		if err != nil {
+			return failure(err)
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return failure(err)
+		}
+		if n == 0 {
+			return oauth.ErrDeviceCodeInvalid()
+		}
+		_, err = tx.ExecContext(ctx, `UPDATE oauth_authorizations SET consumed_at=now() WHERE secret_hash=$1 AND consumed_at IS NULL`, ticketHash)
+		return failure(err)
+	})
 }
 
 func (r *Repository) DenyDevice(ctx context.Context, userHash []byte) error {

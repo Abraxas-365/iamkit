@@ -199,6 +199,32 @@ type Devices interface {
 	StartDevice(ctx context.Context, userCode string) (string, string, error)
 	// DenyDevice refuses the pending device authorization.
 	DenyDevice(ctx context.Context, userCode string) error
+	DeviceApprovals
+}
+
+// DeviceApprovals is the user side of device authorizations of clients
+// with device_ui custom: the client's own approval page looks the code up
+// (POST /identity/v1/device/lookup), signs the user in on the ticket the
+// lookup opened and completes it (POST /oauth/authorize/complete), or
+// denies it (POST /identity/v1/device/deny). The hosted page's methods
+// (DeviceRequest, StartDevice, DenyDevice) answer not found for these
+// codes, as these answer ErrDeviceUIHosted for the hosted ones.
+type DeviceApprovals interface {
+	// CustomDevice is the pending device authorization a user code names,
+	// for a client approved on its own page: ErrDeviceCodeInvalid when
+	// none (unknown, expired, decided), ErrDeviceUIHosted for a hosted one.
+	CustomDevice(ctx context.Context, userCode string) (DeviceRequest, error)
+	// StartCustomDevice opens an authorization ticket and its browser
+	// binding for it, like CustomDevice refusing what is not approvable.
+	StartCustomDevice(ctx context.Context, userCode string) (DeviceApproval, error)
+	// TicketDevice is what the device ticket (under its browser binding)
+	// asks: a page that reloads resumes with it. ErrNotDeviceTicket for any
+	// other ticket, ErrDeviceCodeInvalid once the device is decided or
+	// expired.
+	TicketDevice(ctx context.Context, ticket, binding string) (DeviceRequest, error)
+	// DenyDeviceTicket refuses the device authorization of a ticket (under
+	// its browser binding) and spends the ticket.
+	DenyDeviceTicket(ctx context.Context, ticket, binding string) error
 }
 
 // DeviceGrants redeems device codes at the token endpoint: errors carry
@@ -237,6 +263,11 @@ type DeviceRepository interface {
 	// PendingDevice is the unexpired pending device of a user code.
 	PendingDevice(ctx context.Context, userHash []byte) (Device, error)
 	SaveDeviceTicket(ctx context.Context, ticketHash, bindingHash []byte, client *Client, deviceHash []byte) error
+	// DeviceByHash is the unexpired pending device of a live client.
+	DeviceByHash(ctx context.Context, deviceHash []byte) (Device, error)
+	// DenyDeviceTicket refuses the pending device of a ticket and spends
+	// the ticket in one transaction; not found when none was pending.
+	DenyDeviceTicket(ctx context.Context, ticketHash, deviceHash []byte) error
 	// DenyDevice refuses a pending device; not found when none matched.
 	DenyDevice(ctx context.Context, userHash []byte) error
 	// PollDevice locks the client's device, saves what poll returns and

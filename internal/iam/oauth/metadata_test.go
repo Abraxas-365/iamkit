@@ -340,7 +340,7 @@ func TestPresets(t *testing.T) {
 				t.Errorf("%s: %v", p.Key, err)
 			}
 		case PresetTemplate:
-			if p.MetadataURL != "" || len(p.Redirects) == 0 || ValidateClientShape(DefaultGrantTypes, true, p.Redirects) != nil || identity.ValidateClientRedirects(p.Redirects) != nil {
+			if p.MetadataURL != "" || len(p.Redirects) == 0 || ValidateClientShape(DefaultGrantTypes, true, "", p.Redirects) != nil || identity.ValidateClientRedirects(p.Redirects) != nil {
 				t.Errorf("%s: bad template", p.Key)
 			}
 		}

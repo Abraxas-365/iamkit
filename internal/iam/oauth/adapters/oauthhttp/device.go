@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 
 	"github.com/Abraxas-365/iamkit/internal/errx"
 	"github.com/Abraxas-365/iamkit/internal/iam/oauth"
@@ -22,12 +21,25 @@ func (h *Handler) Devices(devices oauth.Devices, done func(c *fiber.Ctx, environ
 	h.devices, h.deviceDone = devices, done
 }
 
-// deviceApproved ends a hosted device approval.
+// deviceApproved ends a device approval: the hosted "device connected"
+// page, or for a client approved on its own page the JSON the page reads
+// (DeviceApproval).
 func (h *Handler) deviceApproved(c *fiber.Ctx, client *oauth.Client) error {
+	if client.CustomDeviceUI() {
+		c.Set(fiber.HeaderCacheControl, "no-store")
+		return c.Status(fiber.StatusOK).JSON(DeviceApproval{Status: "device_approved"})
+	}
 	if h.deviceDone == nil {
 		return c.SendStatus(fiber.StatusNoContent)
 	}
 	return h.deviceDone(c, client.Environment)
+}
+
+// DeviceApproval is the JSON answer of POST /oauth/authorize/complete for a
+// device ticket of a client with device_ui custom: the device was approved
+// (it collects its tokens at the token endpoint).
+type DeviceApproval struct {
+	Status string `json:"status"`
 }
 
 // deviceAuthorization is POST /oauth/device_authorization: the client
@@ -51,8 +63,9 @@ func (h *Handler) deviceAuthorization(c *fiber.Ctx) error {
 	if err != nil {
 		return deviceError(c, err)
 	}
-	out.VerificationURI = h.issuer + oauth.DeviceVerificationPath
-	out.VerificationURIComplete = out.VerificationURI + "?" + url.Values{"user_code": {out.UserCode}}.Encode()
+	if out.VerificationURI, out.VerificationURIComplete, err = oauth.DeviceVerification(client, h.issuer, out.UserCode); err != nil {
+		return oauthError(c, "server_error", 500)
+	}
 	c.Set("Cache-Control", "no-store")
 	c.Set("Pragma", "no-cache")
 	return c.JSON(out)

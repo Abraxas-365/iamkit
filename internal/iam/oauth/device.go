@@ -15,7 +15,8 @@ const (
 	GrantAuthorizationCode = "authorization_code"
 	GrantRefreshToken      = "refresh_token"
 	// GrantDeviceCode is the OAuth 2.0 Device Authorization Grant (RFC
-	// 8628). It needs hosted login: the user approves on /hosted/device.
+	// 8628). It needs hosted login (the user approves on /hosted/device)
+	// or a custom device approval page (device_ui custom).
 	GrantDeviceCode = "urn:ietf:params:oauth:grant-type:device_code"
 	// GrantJWTBearer is the RFC 7523 JWT-bearer authorization grant:
 	// machine users sign an assertion with one of their keys (no client).
@@ -28,8 +29,10 @@ var DefaultGrantTypes = []string{GrantAuthorizationCode, GrantRefreshToken}
 
 // ValidateGrantTypes checks a client's grant types: known values, no
 // duplicates, and at least one grant that yields a token (refresh_token
-// alone has nothing to refresh). The device grant needs hosted login.
-func ValidateGrantTypes(values []string, hostedLogin bool) error {
+// alone has nothing to refresh). The device grant needs somewhere for the
+// user to approve it: hosted login, or the client's own approval page
+// (approvable is hosted_login or device_ui custom).
+func ValidateGrantTypes(values []string, approvable bool) error {
 	if len(values) == 0 {
 		return errx.Validation("grant_types must not be empty")
 	}
@@ -46,8 +49,8 @@ func ValidateGrantTypes(values []string, hostedLogin bool) error {
 	if !seen[GrantAuthorizationCode] && !seen[GrantDeviceCode] && !seen[GrantTokenExchange] {
 		return errx.Validation("grant_types needs authorization_code, " + GrantDeviceCode + " or " + GrantTokenExchange)
 	}
-	if seen[GrantDeviceCode] && !hostedLogin {
-		return errx.Validation("the device grant requires hosted_login")
+	if seen[GrantDeviceCode] && !approvable {
+		return errx.Validation("the device grant requires hosted_login or device_ui custom")
 	}
 	return nil
 }
@@ -145,6 +148,8 @@ type Device struct {
 	Created      time.Time               `db:"created_at"`
 	// ApplicationName is shown on the confirmation page.
 	ApplicationName string `db:"application_name"`
+	// UI is the client's device_ui (read with the application name).
+	UI string `db:"device_ui"`
 }
 
 // Poll is the answer to one token request for the device at now, and the
@@ -208,4 +213,19 @@ type DeviceRequest struct {
 	Environment identity.EnvironmentID
 	Application string
 	Scopes      []string
+	// Expires is when the user code stops working.
+	Expires time.Time
+	// UI is the client's device_ui: DeviceUIHosted or DeviceUICustom.
+	UI string
+	// Shown is the client as a page shows it (name, logo, verification).
+	Shown ConnectedClient
+}
+
+// DeviceApproval is a device authorization a custom approval page took
+// up: the authorization ticket and its browser binding (the page's
+// session cookie), and what the code asks.
+type DeviceApproval struct {
+	Ticket  string
+	Binding string
+	Request DeviceRequest
 }

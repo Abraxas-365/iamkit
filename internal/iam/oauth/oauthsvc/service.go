@@ -44,6 +44,7 @@ func (s *Service) Create(ctx context.Context, environment identity.EnvironmentID
 	if input.ConsentPolicy == "" {
 		input.ConsentPolicy = oauth.ConsentSkip
 	}
+	input.DeviceUI = oauth.DeviceUIOf(input.DeviceUI)
 	if err := identity.ValidateRedirects(input.Redirects); err != nil {
 		return identity.ClientID{}, "", err
 	}
@@ -95,8 +96,13 @@ func (s *Service) Update(ctx context.Context, m oauth.Mutation, id identity.Clie
 	if err != nil {
 		return err
 	}
-	if input.Authentication() || input.GrantTypes != nil || input.HostedLogin != nil || input.Redirects != nil {
-		if err = oauth.ValidateClientShape(update(current.GrantTypes, input.GrantTypes), update(current.HostedLogin, input.HostedLogin), update(current.Redirects, input.Redirects)); err != nil {
+	if input.DeviceUI != nil || input.DeviceVerificationURI != nil {
+		if err = oauth.ValidateDeviceSettings(update(current.DeviceUI, input.DeviceUI), update(current.DeviceVerificationURI, input.DeviceVerificationURI)); err != nil {
+			return err
+		}
+	}
+	if input.Authentication() || input.GrantTypes != nil || input.HostedLogin != nil || input.Redirects != nil || input.DeviceUI != nil {
+		if err = oauth.ValidateClientShape(update(current.GrantTypes, input.GrantTypes), update(current.HostedLogin, input.HostedLogin), update(current.DeviceUI, input.DeviceUI), update(current.Redirects, input.Redirects)); err != nil {
 			return err
 		}
 		if err = oauth.ValidateExchangeClient(update(current.GrantTypes, input.GrantTypes), current.Public); err != nil {
