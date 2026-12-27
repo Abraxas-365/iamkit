@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { TagInput } from '@/components/ui/tag-input'
 import { BackLink, ConfirmDialog, CopyField, DetailSection, EntityRef, ErrorState, PageHeader, Properties, RadioCards, Status, SwitchField } from '@/components/library/patterns'
 import { SignInDialog, summary, type SignIn } from './sign-in-options'
-import { defaultGrants, deviceGrant, exchangeGrant, loopbackWarnings, redirectHint, RedirectWarnings, signInModes, tokenFormats, type OAuthClient } from './integrations'
+import { defaultGrants, deviceGrant, deviceUIModes, exchangeGrant, loopbackWarnings, redirectHint, RedirectWarnings, signInModes, tokenFormats, type OAuthClient } from './integrations'
 import { ClientAuthDialog, authSummary } from '@/components/library/client-auth'
 import { HistorySection } from './history'
 import { t } from '@/lib/i18n'
@@ -44,6 +44,8 @@ export default function OAuthClientDetailPage() {
   const [opaque, setOpaque] = useState(false)
   const [editingBackchannel, setEditingBackchannel] = useState(false)
   const [editingInitiate, setEditingInitiate] = useState(false)
+  const [editingDevice, setEditingDevice] = useState(false)
+  const [deviceMode, setDeviceMode] = useState<'hosted' | 'custom'>('hosted')
 
   const load = useCallback(() => {
     setError('')
@@ -156,17 +158,39 @@ export default function OAuthClientDetailPage() {
       </div>
     </DetailSection>
 
-    <DetailSection title={t('Grant types')} description={t('How this client obtains tokens. Clients without a browser (TVs, CLIs, IoT) use the device flow: they show a short code the user enters at /hosted/device.')}>
+    <DetailSection title={t('Grant types')} description={t('How this client obtains tokens. Clients without a browser (TVs, CLIs, IoT) use the device flow: they show a short code the user enters at /hosted/device, or at your own page (see Device approval page).')}>
       <div className="space-y-3">
         <SwitchField label={t('Authorization code')} hint={t('Browser sign-in with PKCE through the redirect URIs above.')} checked={grants.includes('authorization_code')} disabled={!editable || busy}
           onCheckedChange={on => toggleGrant('authorization_code', on, on ? t('Authorization code grant enabled') : t('Authorization code grant disabled'))} />
-        <SwitchField label={t('Device authorization')} hint={client.hosted_login ? t('RFC 8628: the device polls /oauth/token while the user approves it on another screen.') : t('Needs the hosted sign-in page — the user approves the device there.')} checked={grants.includes(deviceGrant)} disabled={!editable || busy || (!client.hosted_login && !grants.includes(deviceGrant))}
+        <SwitchField label={t('Device authorization')} hint={client.hosted_login || client.device_ui === 'custom' ? t('RFC 8628: the device polls /oauth/token while the user approves it on another screen.') : t('Needs the hosted sign-in page or your own device approval page — the user approves the device there.')} checked={grants.includes(deviceGrant)} disabled={!editable || busy || (!client.hosted_login && client.device_ui !== 'custom' && !grants.includes(deviceGrant))}
           onCheckedChange={on => toggleGrant(deviceGrant, on, on ? t('Device authorization enabled') : t('Device authorization disabled'))} />
         <SwitchField label={t('Token exchange')} hint={client.public ? t('Needs a confidential client — exchanging tokens requires client authentication.') : t('RFC 8693: your backend exchanges a user\'s access token for one scoped to another resource of this application.')} checked={grants.includes(exchangeGrant)} disabled={!editable || busy || (client.public && !grants.includes(exchangeGrant))}
           onCheckedChange={on => toggleGrant(exchangeGrant, on, on ? t('Token exchange enabled') : t('Token exchange disabled'))} />
         <SwitchField label={t('Refresh tokens')} hint={t('Issued when the offline_access scope is granted.')} checked={grants.includes('refresh_token')} disabled={!editable || busy}
           onCheckedChange={on => toggleGrant('refresh_token', on, on ? t('Refresh tokens enabled') : t('Refresh tokens disabled'))} />
       </div>
+    </DetailSection>
+
+    <DetailSection title={t('Device approval page')} description={t('Where users enter the code a device shows (RFC 8628). IAMKit\'s hosted page is the default; a page of your own approves the code through the identity API (POST /identity/v1/device/lookup) with your own sign-in UI.')}
+      actions={editable && !editingDevice && <Button variant="outline" size="sm" aria-label={t('Edit device approval page')} onClick={() => { setDeviceMode(client.device_ui ?? 'hosted'); setEditingDevice(true) }}><Pencil /> {t('Edit')}</Button>}>
+      {editingDevice ? <form className="space-y-3" onSubmit={async e => {
+        e.preventDefault()
+        const data = new FormData(e.currentTarget)
+        const uri = deviceMode === 'custom' ? String(data.get('device_verification_uri') ?? '').trim() : ''
+        if (await save({ device_ui: deviceMode, device_verification_uri: uri }, deviceMode === 'custom' ? t('Now using your own device approval page') : t('Now using the hosted device approval page'))) setEditingDevice(false)
+      }}>
+        <RadioCards name="device_ui" label={t('Device approval')} value={deviceMode} disabled={busy} options={deviceUIModes} onChange={v => setDeviceMode(v as 'hosted' | 'custom')} />
+        {deviceMode === 'custom' && <label className="block space-y-1.5 text-sm font-medium" htmlFor="device_verification_uri">{t('Approval page URL')}
+          <Input id="device_verification_uri" name="device_verification_uri" type="url" required defaultValue={client.device_verification_uri ?? ''} disabled={busy} placeholder="https://app.example.com/device" />
+          <span className="block text-xs font-normal text-muted-foreground">{t('HTTPS, or http://localhost. Devices are told to open it; the code is appended as ?user_code= in the complete URL. Add its origin to the allowed origins above.')}</span>
+        </label>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" disabled={busy} onClick={() => setEditingDevice(false)}>{t('Cancel')}</Button>
+          <Button type="submit" disabled={busy}>{busy ? t('Saving…') : t('Save')}</Button>
+        </div>
+      </form> : client.device_ui === 'custom'
+        ? <Properties items={[[t('Device approval'), t('Your own page')], [t('Approval page URL'), <code className="text-xs break-all">{client.device_verification_uri}</code>]]} />
+        : <p className="text-sm text-muted-foreground">{t('Hosted — users approve devices at IAMKit\'s /hosted/device page.')}</p>}
     </DetailSection>
 
     <DetailSection title={t('Access tokens')} description={t('The format of the access tokens this client receives. ID tokens are always signed JWTs.')}>

@@ -105,3 +105,21 @@ it('configures back-channel logout on an OAuth client', async () => {
   expect(await screen.findByText('https://app.example/bc')).toBeTruthy()
   expect(screen.getByRole('link', { name: /View delivery log/ }).getAttribute('href')).toBe('/projects/project1/environments/env1/logout-deliveries?client_id=client1')
 })
+
+it('switches an OAuth client to its own device approval page and back', async () => {
+  const u = userEvent.setup()
+  open('oauth-clients/client1')
+  expect(await screen.findByText(/Hosted — users approve devices at IAMKit/)).toBeTruthy()
+  await u.click(screen.getByRole('button', { name: 'Edit device approval page' }))
+  expect(screen.queryByLabelText('Approval page URL')).toBeNull()
+  await u.click(screen.getByRole('radio', { name: /Your own page/ }))
+  await u.type(screen.getByLabelText(/Approval page URL/), 'https://app.example/device')
+  await u.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(calls.at(-1)).toEqual({ method: 'PATCH', path: `${env}/oauth-clients/client1`, body: { device_ui: 'custom', device_verification_uri: 'https://app.example/device' } }))
+  expect(await screen.findByText('https://app.example/device')).toBeTruthy()
+
+  await u.click(screen.getByRole('button', { name: 'Edit device approval page' }))
+  await u.click(screen.getByRole('radio', { name: /Hosted page/ }))
+  await u.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(calls.at(-1)?.body).toEqual({ device_ui: 'hosted', device_verification_uri: '' }))
+})
