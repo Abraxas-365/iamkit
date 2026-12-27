@@ -4,6 +4,15 @@ Changes that can affect existing deployments, newest first. Each entry lists
 its **incompatible changes** first: what behaved differently before, and what
 to do about it.
 
+## Unreleased — Profile claims in member lists
+
+### Added
+
+- Organization member lists (management API, `/api/v1` and organization
+  administration) carry `profile_claims`: each member's `x-iamkit-claim`
+  profile attributes, by claim name. The Go SDK has `Member.ProfileClaims` and
+  `OrgMember.ProfileClaims`. Attributes without a claim are not listed.
+
 ## Unreleased — User schema form
 
 ### Added

@@ -71,7 +71,7 @@ Top-level properties may carry two annotations:
 | Annotation | Values | Effect |
 | --- | --- | --- |
 | `x-iamkit-self` | `read`, `write` | The user sees (`read`) or also changes (`write`) the attribute through `/identity/v1/me/profile`. Unannotated attributes stay operator-only |
-| `x-iamkit-claim` | a claim name | The attribute is released under that name in OIDC ID tokens and UserInfo when the `profile` scope was granted. Names are unique and cannot reuse a standard or IAMKit claim (`sub`, `email`, `permissions`, `organization_id`…) |
+| `x-iamkit-claim` | a claim name | The attribute is released under that name in OIDC ID tokens and UserInfo when the `profile` scope was granted, and in [member lists](#profile-claims-in-member-lists). Names are unique and cannot reuse a standard or IAMKit claim (`sub`, `email`, `permissions`, `organization_id`…) |
 
 Operators change attributes with `PATCH /users/:id/profile`, a
 [JSON merge patch](https://www.rfc-editor.org/rfc/rfc7396): listed keys are set,
@@ -92,6 +92,23 @@ user is created). Without one the user is created with an empty profile, even
 when the schema has `required` attributes: sign-up without a profile, single
 sign-on, SCIM and invitations create users that way. Organization
 administrators cannot set it.
+
+## Profile claims in member lists
+
+Each member in `GET /organizations/:id/members` carries `profile_claims`: the
+attributes with `x-iamkit-claim`, by claim name. An application that copies a
+directory (say, everyone's department) needs no request per user:
+
+```sh
+curl "$BASE/api/v1/environments/$ENV/organizations/$ORG/members" -H "Authorization: Bearer $KEY"
+# {"items":[{"user_id":"…","user_name":"Ada","profile_claims":{"department":"engineering"},…}],"page":{…}}
+```
+
+It needs `iam:members:read`; the management API and
+[organization administration](organization-administration.md) answer the same.
+It is `{}` when the member has none of those attributes or there is no schema.
+Attributes without a claim are not in the list, so annotating one shows it to
+everyone who can read members.
 
 ## Profile at sign-up
 

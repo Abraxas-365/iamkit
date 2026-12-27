@@ -65,6 +65,7 @@ func TestUserMetadataAndProfiles(t *testing.T) {
 		"department":  fiber.Map{"type": "string", "enum": []string{"sales", "eng"}, "x-iamkit-self": "read", "x-iamkit-claim": "department"},
 		"nickname":    fiber.Map{"type": "string", "maxLength": 20, "x-iamkit-self": "write"},
 		"cost_center": fiber.Map{"type": "string"},
+		"team_code":   fiber.Map{"type": "string", "x-iamkit-claim": "team"},
 	}}
 	e.Must("PUT", e.Base+"/user-schema", e.Owner, fiber.Map{"schema": fiber.Map{"type": "object", "properties": fiber.Map{"a": fiber.Map{"$ref": "https://example.com/s.json"}}}}, 400)
 	e.Must("PUT", e.Base+"/user-schema", e.Owner, fiber.Map{"schema": fiber.Map{"type": "object", "properties": fiber.Map{"a": fiber.Map{"x-iamkit-claim": "sub"}}}}, 400)
@@ -112,6 +113,36 @@ func TestUserMetadataAndProfiles(t *testing.T) {
 		t.Fatalf("own profile after write = %v", own)
 	}
 	e.Must("GET", self, "", nil, 401)
+
+	// Member lists carry the claim-annotated attributes only, by claim name,
+	// on the three surfaces.
+	e.Must("PATCH", user+"/profile", e.Owner, fiber.Map{"team_code": "t-1"}, 200)
+	e.Must("POST", e.Base+"/role-assignments", e.Owner, fiber.Map{"organization_id": e.Org, "user_id": e.Alice, "role_id": e.systemRole("org_viewer")}, 204)
+	bare := e.User("Bare", "bare@example.com")
+	e.Join(e.Org, bare)
+	memberClaims := func(token, path, id string) map[string]any {
+		t.Helper()
+		for _, it := range e.Must("GET", path, token, nil, 200).JSON["items"].([]any) {
+			if m := it.(map[string]any); m["user_id"] == id {
+				return m["profile_claims"].(map[string]any)
+			}
+		}
+		t.Fatalf("%s not listed in %s", id, path)
+		return nil
+	}
+	members := "/organizations/" + e.Org + "/members"
+	for _, list := range []struct{ token, path string }{
+		{e.Owner, e.Base + members},
+		{e.scopedToken("iam:members:read"), api + members},
+		{e.orgAdminToken(e.Org, e.AliceEmail), api + "/organizations/" + e.Org + "/admin/members"},
+	} {
+		if got := memberClaims(list.token, list.path, e.Alice); len(got) != 2 || got["department"] != "eng" || got["team"] != "t-1" {
+			t.Fatalf("%s profile_claims = %v", list.path, got)
+		}
+		if got := memberClaims(list.token, list.path, bare); len(got) != 0 {
+			t.Fatalf("%s profile_claims of an empty profile = %v", list.path, got)
+		}
+	}
 
 	// x-iamkit-claim properties are released with the profile scope.
 	t.Setenv("OIDC_HMAC_SECRET", strings.Repeat("s", 32))
@@ -184,6 +215,9 @@ func TestUserMetadataAndProfiles(t *testing.T) {
 	e.Must("DELETE", e.Base+"/user-schema", e.Owner, nil, 404)
 	e.Must("PATCH", user+"/profile", e.Owner, fiber.Map{"anything": []int{1}}, 200)
 	e.Must("GET", self, token, nil, 200)
+	if got := memberClaims(e.Owner, e.Base+members, e.Alice); len(got) != 0 {
+		t.Fatalf("profile_claims without a schema = %v", got)
+	}
 }
 
 // TestUserProfileAtCreation covers profile on create and import, the missing

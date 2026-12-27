@@ -105,7 +105,9 @@ just the account.
 
 Members include `sso_bypass`: when true, the member may keep using password or
 email-code login where the organization enforces SSO (break-glass; see
-[federation](../../guides/enterprise/federation.md#enforcement)).
+[federation](../../guides/enterprise/federation.md#enforcement)). They also
+include [`profile_claims`](../../guides/organizations/user-profiles.md#profile-claims-in-member-lists):
+the profile attributes the user schema releases as claims, by claim name.
 
 Membership does not grant operator authority or API permissions. Removing one
 organization's membership must not be used as a substitute for suspending a user

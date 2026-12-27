@@ -274,6 +274,9 @@ type Member struct {
 	// SSOBypass lets the member use password sign-in where the
 	// organization enforces SSO.
 	SSOBypass bool `json:"sso_bypass"`
+	// ProfileClaims are the user's profile attributes that the user schema
+	// releases as claims (x-iamkit-claim), keyed by claim name.
+	ProfileClaims map[string]any `json:"profile_claims"`
 }
 
 // OrganizationPatch changes an organization; nil fields are left

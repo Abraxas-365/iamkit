@@ -80,6 +80,9 @@ type OrgMember struct {
 	UserEmail string `json:"user_email"`
 	Active    bool   `json:"active"`
 	SSOBypass bool   `json:"sso_bypass"`
+	// ProfileClaims are the user's profile attributes that the user schema
+	// releases as claims (x-iamkit-claim), keyed by claim name.
+	ProfileClaims map[string]any `json:"profile_claims"`
 }
 
 // OrgUser is a user homed in the organization.

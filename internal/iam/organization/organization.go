@@ -106,6 +106,10 @@ type MemberView struct {
 	ManagerID   *identity.UserID `json:"manager_id" db:"manager_id"`
 	ManagerName *string          `json:"manager_name" db:"manager_name"`
 	SSOBypass   bool             `json:"sso_bypass" db:"sso_bypass"`
+	// ProfileClaims are the member's profile attributes that the user
+	// schema releases as claims (x-iamkit-claim), keyed by claim name.
+	// Empty without a schema; the other attributes are never listed.
+	ProfileClaims json.RawMessage `json:"profile_claims" db:"profile_claims"`
 }
 
 // MemberUpdate changes a membership. SSOBypass lets the member keep using

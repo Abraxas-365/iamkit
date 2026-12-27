@@ -194,6 +194,15 @@ func (r *Repository) RemoveMember(ctx context.Context, environment identity.Envi
 	}
 	return failure(tx.Commit())
 }
+
+// memberProfileClaims picks the profile attributes of u that the
+// environment's user schema annotates with x-iamkit-claim, keyed by claim
+// name (user.Properties keeps the names valid and unique); '{}' without a
+// schema.
+const memberProfileClaims = `(SELECT coalesce(jsonb_object_agg(s.schema->'properties'->p.key->>'x-iamkit-claim', p.value), '{}'::jsonb)
+	FROM user_schemas s CROSS JOIN LATERAL jsonb_each(u.profile) p
+	WHERE s.environment_id=m.environment_id AND jsonb_typeof(s.schema->'properties'->p.key->'x-iamkit-claim')='string')`
+
 func (r *Repository) Members(ctx context.Context, environment identity.EnvironmentID, org identity.OrganizationID, filter organization.MemberFilter, page query.Pagination) (query.Paginated[organization.MemberView], error) {
 	base := `FROM memberships m JOIN users u ON u.id=m.user_id LEFT JOIN users mgr ON mgr.id=m.manager_id WHERE m.environment_id=$1 AND m.organization_id=$2`
 	var exists bool
@@ -228,7 +237,7 @@ func (r *Repository) Members(ctx context.Context, environment identity.Environme
 		return query.Paginated[organization.MemberView]{}, failure(err)
 	}
 	out := []organization.MemberView{}
-	if err := r.db.SelectContext(ctx, &out, fmt.Sprintf("SELECT m.user_id, u.name AS user_name, coalesce(u.email,'') AS user_email, m.active, m.manager_id, mgr.name AS manager_name, m.sso_bypass %s ORDER BY u.name LIMIT %d OFFSET %d", base, page.Limit, page.Offset), args...); err != nil {
+	if err := r.db.SelectContext(ctx, &out, fmt.Sprintf("SELECT m.user_id, u.name AS user_name, coalesce(u.email,'') AS user_email, m.active, m.manager_id, mgr.name AS manager_name, m.sso_bypass, %s AS profile_claims %s ORDER BY u.name LIMIT %d OFFSET %d", memberProfileClaims, base, page.Limit, page.Offset), args...); err != nil {
 		return query.Paginated[organization.MemberView]{}, failure(err)
 	}
 	return query.NewPaginated(out, total, page), nil

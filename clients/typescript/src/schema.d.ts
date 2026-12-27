@@ -9685,6 +9685,7 @@ export interface components {
             /** @description UUID (empty when unset) */
             manager_id: string | null;
             manager_name: string | null;
+            profile_claims: unknown | null;
             sso_bypass: boolean;
             user_email: string;
             /** @description UUID (empty when unset) */

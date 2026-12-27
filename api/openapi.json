@@ -5904,6 +5904,14 @@
               "null"
             ]
           },
+          "profile_claims": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
           "sso_bypass": {
             "type": "boolean"
           },
@@ -5922,6 +5930,7 @@
           "active",
           "manager_id",
           "manager_name",
+          "profile_claims",
           "sso_bypass",
           "user_email",
           "user_id",
