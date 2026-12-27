@@ -28,11 +28,16 @@ func TestSignupWaitlist(t *testing.T) {
 	if err != nil || got.Status != SignupWaitlisted {
 		t.Fatalf("waitlisted = %+v %v", got, err)
 	}
-	if _, ok := body["waitlist_token"]; ok {
-		t.Fatalf("empty waitlist_token sent: %v", body)
+	for _, name := range []string{"waitlist_token", "profile"} {
+		if _, ok := body[name]; ok {
+			t.Fatalf("empty %s sent: %v", name, body)
+		}
 	}
-	got, err = c.Signup(ctx, SignupRequest{Environment: "e", Email: "a@b.com", Name: "A", WaitlistToken: "tok"})
+	got, err = c.Signup(ctx, SignupRequest{Environment: "e", Email: "a@b.com", Name: "A", WaitlistToken: "tok", Profile: map[string]any{"language": "es"}})
 	if err != nil || got.Status != SignupCodeSent || body["waitlist_token"] != "tok" {
 		t.Fatalf("approved = %+v %v %v", got, err, body)
+	}
+	if profile, _ := body["profile"].(map[string]any); profile["language"] != "es" {
+		t.Fatalf("profile = %v", body["profile"])
 	}
 }

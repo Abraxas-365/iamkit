@@ -1,6 +1,8 @@
 package authentication
 
 import (
+	"bytes"
+	"encoding/json"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -34,6 +36,16 @@ type Signup struct {
 	// (from the approval email); it lets the person sign up while the
 	// environment's waitlist is on.
 	WaitlistToken string `json:"waitlist_token"`
+	// Profile holds attributes of the environment's user schema the person
+	// may write themselves (x-iamkit-self: write); optional.
+	Profile json.RawMessage `json:"profile"`
+}
+
+// NoProfile reports whether the sign-up carries no profile (absent, empty
+// or JSON null); {} is a profile.
+func (s Signup) NoProfile() bool {
+	trimmed := bytes.TrimSpace(s.Profile)
+	return len(trimmed) == 0 || string(trimmed) == "null"
 }
 
 func (s Signup) Validate() error {
@@ -71,6 +83,8 @@ type PendingSignup struct {
 	// WaitlistEntry is the approved waitlist entry this sign-up was
 	// started with (zero when the waitlist did not gate it).
 	WaitlistEntry identity.WaitlistEntryID
+	// Profile is the checked profile of the account (nil: none given).
+	Profile json.RawMessage
 }
 
 // Joining creates the account of a verified sign-up in the environment's
@@ -89,6 +103,8 @@ type Joining struct {
 	// must still be an unexpired approval for Email, else
 	// ErrWaitlistToken).
 	WaitlistEntry identity.WaitlistEntryID
+	// Profile is the new account's profile (nil: empty).
+	Profile json.RawMessage
 }
 
 // Signup statuses: what happened to a sign-up request.

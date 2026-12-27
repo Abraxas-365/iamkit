@@ -536,7 +536,7 @@ describe("hooks", () => {
     let name = "Ada";
     const f = setup({
       "GET /identity/v1/me": () => json(200, { ...profile, name }),
-      "GET /identity/v1/me/profile": () => json(200, { profile: { company: "Acme" } }),
+      "GET /identity/v1/me/profile": () => json(200, { profile: { company: "Acme" }, missing: ["language"] }),
       "PATCH /identity/v1/me": (b) => {
         name = b.name;
         return none();
@@ -545,6 +545,7 @@ describe("hooks", () => {
     const { result } = renderHook(() => useAccount(), { wrapper: wrap(f.account) });
     await waitFor(() => expect(result.current.profile?.name).toBe("Ada"));
     expect(result.current.properties).toEqual({ company: "Acme" });
+    expect(result.current.missing).toEqual(["language"]);
     let ok = false;
     await act(async () => {
       ok = await result.current.updateProfile({ name: "Grace" });

@@ -310,25 +310,44 @@ func (s *Service) UpdateOwnProfile(ctx context.Context, m user.Mutation, id iden
 	var properties []user.Property
 	m.Action = user.ActionProfileUpdated
 	profile, err := s.repository.EditProfile(ctx, m, id, func(current json.RawMessage, schema user.Schema) (json.RawMessage, error) {
-		if schema.Version == 0 {
-			return nil, errx.Forbidden("the environment has no user schema")
-		}
 		var err error
-		if properties, err = user.Properties(schema.Schema); err != nil {
-			return nil, err
-		}
-		writable := user.WritableProperties(properties)
-		// A self change keeps every property the user may not write, so the
-		// stored profile tells which of those are unset.
-		if schema.Schema, err = user.SelfSchema(schema.Schema, current, writable); err != nil {
-			return nil, err
-		}
-		return s.patchProfile(current, patch, schema, writable)
+		var next json.RawMessage
+		next, properties, err = s.patchOwnProfile(current, patch, schema)
+		return next, err
 	})
 	if err != nil {
 		return user.OwnProfile{}, err
 	}
 	return user.SelfView(profile, properties), nil
+}
+
+// patchOwnProfile is patchProfile for a change the user makes: only
+// x-iamkit-self: write properties, checked against user.SelfSchema.
+func (s *Service) patchOwnProfile(current, patch json.RawMessage, schema user.Schema) (json.RawMessage, []user.Property, error) {
+	if schema.Version == 0 {
+		return nil, nil, errx.Forbidden("the environment has no user schema")
+	}
+	properties, err := user.Properties(schema.Schema)
+	if err != nil {
+		return nil, nil, err
+	}
+	writable := user.WritableProperties(properties)
+	// A self change keeps every property the user may not write, so the
+	// stored profile tells which of those are unset.
+	if schema.Schema, err = user.SelfSchema(schema.Schema, current, writable); err != nil {
+		return nil, nil, err
+	}
+	next, err := s.patchProfile(current, patch, schema, writable)
+	return next, properties, err
+}
+
+func (s *Service) SignupProfile(ctx context.Context, environment identity.EnvironmentID, profile json.RawMessage) (json.RawMessage, error) {
+	schema, err := s.repository.Schema(ctx, environment)
+	if err != nil {
+		return nil, err
+	}
+	next, _, err := s.patchOwnProfile(nil, profile, schema)
+	return next, err
 }
 
 func (s *Service) Schema(ctx context.Context, environment identity.EnvironmentID) (user.Schema, error) {

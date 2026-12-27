@@ -163,6 +163,8 @@ export interface UseAccount extends Loadable {
   profile?: Profile;
   /** Self-service profile properties (the environment's user schema). */
   properties: Record<string, unknown>;
+  /** Required properties the user still has to fill in: what an onboarding form asks for. */
+  missing: string[];
   /** Changes the name and/or avatar (an https URL, `null` clears). */
   updateProfile: (changes: { name?: string; avatarUrl?: string | null }) => Promise<boolean>;
   /** Merges top-level profile properties (`null` removes one). */
@@ -180,8 +182,8 @@ export interface UseAccount extends Loadable {
 /** The signed-in user's profile, phone and password. */
 export function useAccount(): UseAccount {
   const loader = useLoader(async (a) => {
-    const [profile, properties] = await Promise.all([a.me(), a.properties().catch(() => ({}) as Record<string, unknown>)]);
-    return { profile, properties };
+    const [profile, own] = await Promise.all([a.me(), a.profileCompletion().catch(() => ({ properties: {} as Record<string, unknown>, missing: [] as string[] }))]);
+    return { profile, ...own };
   });
   const action = useAction();
   const done = async <T,>(fn: (a: Account) => Promise<T>): Promise<T | undefined> => {
@@ -196,6 +198,7 @@ export function useAccount(): UseAccount {
   return {
     profile: loader.data?.profile,
     properties: loader.data?.properties ?? {},
+    missing: loader.data?.missing ?? [],
     loading: loader.loading,
     error: action.error ?? loader.error,
     busy: action.busy,

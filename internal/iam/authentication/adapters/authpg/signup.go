@@ -3,6 +3,7 @@ package authpg
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -46,11 +47,11 @@ func (t *SignupTransaction) RecentSignups(ctx context.Context, environment ident
 }
 
 func (t *SignupTransaction) CreateSignup(ctx context.Context, p authentication.PendingSignup) error {
-	if _, err := t.tx.ExecContext(ctx, `UPDATE signups SET consumed_at=now() WHERE environment_id=$1 AND email=$2 AND consumed_at IS NULL`, p.Environment, p.Email); err != nil {
+	if _, err := t.tx.ExecContext(ctx, `UPDATE signups SET consumed_at=now(),profile=NULL WHERE environment_id=$1 AND email=$2 AND consumed_at IS NULL`, p.Environment, p.Email); err != nil {
 		return failure(err)
 	}
-	_, err := t.tx.ExecContext(ctx, `INSERT INTO signups(id,environment_id,email,name,password_hash,secret_hash,expires_at,terms_accepted_at,waitlist_entry_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-		p.ID, p.Environment, p.Email, p.Name, p.PasswordHash, p.Hash, p.Expires, p.TermsAccepted, p.WaitlistEntry)
+	_, err := t.tx.ExecContext(ctx, `INSERT INTO signups(id,environment_id,email,name,password_hash,secret_hash,expires_at,terms_accepted_at,waitlist_entry_id,profile) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,NULLIF($10,'')::jsonb)`,
+		p.ID, p.Environment, p.Email, p.Name, p.PasswordHash, p.Hash, p.Expires, p.TermsAccepted, p.WaitlistEntry, string(p.Profile))
 	return failure(err)
 }
 
@@ -65,8 +66,9 @@ func (t *SignupTransaction) PendingSignup(ctx context.Context, environment ident
 		Attempts     int                      `db:"attempts"`
 		Terms        *time.Time               `db:"terms_accepted_at"`
 		Waitlist     identity.WaitlistEntryID `db:"waitlist_entry_id"`
+		Profile      string                   `db:"profile"`
 	}
-	err := t.tx.GetContext(ctx, &row, `SELECT id,environment_id,email,name,password_hash,secret_hash,attempts,terms_accepted_at,waitlist_entry_id FROM signups
+	err := t.tx.GetContext(ctx, &row, `SELECT id,environment_id,email,name,password_hash,secret_hash,attempts,terms_accepted_at,waitlist_entry_id,COALESCE(profile::text,'') AS profile FROM signups
 		WHERE id=$1 AND environment_id=$2 AND consumed_at IS NULL AND expires_at>now() FOR UPDATE`, signup, environment)
 	if errors.Is(err, sql.ErrNoRows) {
 		return authentication.PendingSignup{}, errx.Unauthorized("invalid challenge")
@@ -75,7 +77,7 @@ func (t *SignupTransaction) PendingSignup(ctx context.Context, environment ident
 		return authentication.PendingSignup{}, failure(err)
 	}
 	return authentication.PendingSignup{ID: row.ID, Environment: row.Environment, Email: row.Email, Name: row.Name,
-		PasswordHash: row.PasswordHash, Hash: row.Hash, Attempts: row.Attempts, TermsAccepted: row.Terms, WaitlistEntry: row.Waitlist}, nil
+		PasswordHash: row.PasswordHash, Hash: row.Hash, Attempts: row.Attempts, TermsAccepted: row.Terms, WaitlistEntry: row.Waitlist, Profile: json.RawMessage(row.Profile)}, nil
 }
 
 func (t *SignupTransaction) FailSignup(ctx context.Context, signup identity.ChallengeID) error {
@@ -92,8 +94,8 @@ func (t *SignupTransaction) Join(ctx context.Context, j authentication.Joining) 
 		return authentication.ErrSignupDisabled()
 	}
 	// A passwordless account signs in with email codes (otp_enabled).
-	_, err := t.tx.ExecContext(ctx, `INSERT INTO users(id,environment_id,email,name,password_hash,email_verified,otp_enabled,home_organization_id,terms_accepted_at) VALUES($1,$2,$3,$4,$5,true,$5='',$6,$7)`,
-		j.User, j.Environment, j.Email, j.Name, j.PasswordHash, j.Organization, j.TermsAccepted)
+	_, err := t.tx.ExecContext(ctx, `INSERT INTO users(id,environment_id,email,name,password_hash,email_verified,otp_enabled,home_organization_id,terms_accepted_at,profile) VALUES($1,$2,$3,$4,$5,true,$5='',$6,$7,COALESCE(NULLIF($8,''),'{}')::jsonb)`,
+		j.User, j.Environment, j.Email, j.Name, j.PasswordHash, j.Organization, j.TermsAccepted, string(j.Profile))
 	var pg *pq.Error
 	if errors.As(err, &pg) && pg.Code == "23505" {
 		return authentication.ErrAccountExists()
@@ -118,7 +120,7 @@ func (t *SignupTransaction) Join(ctx context.Context, j authentication.Joining) 
 			return failure(err)
 		}
 	}
-	if _, err = t.tx.ExecContext(ctx, `UPDATE signups SET consumed_at=now() WHERE id=$1`, j.Signup); err != nil {
+	if _, err = t.tx.ExecContext(ctx, `UPDATE signups SET consumed_at=now(),profile=NULL WHERE id=$1`, j.Signup); err != nil {
 		return failure(err)
 	}
 	if !j.WaitlistEntry.IsZero() {

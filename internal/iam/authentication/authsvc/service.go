@@ -29,6 +29,7 @@ type Service struct {
 	policies    *PasswordPolicies
 	signIns     *SignInPolicies
 	signups     authentication.SignupRepository
+	profiles    authentication.SignupProfiles
 	actions     authentication.Actions
 	usage       authentication.Usage
 	risk        authentication.Risk

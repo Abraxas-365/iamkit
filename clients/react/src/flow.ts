@@ -460,14 +460,15 @@ export class SignInFlow {
   /**
    * Emails the verification code of a new account. With the environment's
    * waitlist on (and no valid `waitlistToken`) nothing is sent: the step
-   * becomes `waitlisted` instead.
+   * becomes `waitlisted` instead. `profile` sets user schema properties the
+   * user may write.
    */
-  signup(input: { email?: string; name: string; password?: string; acceptTerms?: boolean }): Promise<void> {
+  signup(input: { email?: string; name: string; password?: string; acceptTerms?: boolean; profile?: Record<string, unknown> }): Promise<void> {
     const attempt = (): Promise<void> =>
       this.protect(attempt, async (captchaToken) => {
         const email = (input.email ?? this.current.login).trim();
         this.set({ login: email });
-        const sent = await this.iam.signup.start({ environmentId: this.authorization().environment_id, email, name: input.name, password: input.password, acceptTerms: input.acceptTerms, locale: this.options.locale, waitlistToken: this.options.waitlistToken, captchaToken });
+        const sent = await this.iam.signup.start({ environmentId: this.authorization().environment_id, email, name: input.name, password: input.password, acceptTerms: input.acceptTerms, locale: this.options.locale, waitlistToken: this.options.waitlistToken, profile: input.profile, captchaToken });
         if (sent.status === "waitlisted") {
           this.set({ step: "waitlisted" });
           return;

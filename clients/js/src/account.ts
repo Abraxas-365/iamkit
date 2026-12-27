@@ -211,14 +211,18 @@ export class Account {
 
   /** The user's self-service profile properties (the environment's user schema, `x-iamkit-self`). */
   async properties(): Promise<Record<string, unknown>> {
-    const out = await this.call<{ profile: Record<string, unknown> | null }>("GET", "/identity/v1/me/profile");
-    return out.profile ?? {};
+    return (await this.profileCompletion()).properties;
   }
 
   /** Properties the user schema requires, the user may write and has not set yet: what an onboarding form asks for. */
   async missingProperties(): Promise<string[]> {
-    const out = await this.call<{ missing?: string[] | null }>("GET", "/identity/v1/me/profile");
-    return out.missing ?? [];
+    return (await this.profileCompletion()).missing;
+  }
+
+  /** `properties()` and `missingProperties()` in one request. */
+  async profileCompletion(): Promise<{ properties: Record<string, unknown>; missing: string[] }> {
+    const out = await this.call<{ profile: Record<string, unknown> | null; missing?: string[] | null }>("GET", "/identity/v1/me/profile");
+    return { properties: out.profile ?? {}, missing: out.missing ?? [] };
   }
 
   /** Changes self-service profile properties; answers the profile after the change. */

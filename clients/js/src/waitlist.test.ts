@@ -28,6 +28,15 @@ describe("signup waitlist", () => {
     expect(f.bodies[1].waitlist_token).toBe("tok");
   });
 
+  it("sends profile only when given", async () => {
+    const f = fake(() => ({ challenge_id: "c1", status: "code_sent", message: "sent", expires_in: 600 }));
+    const iam = createSignIn({ baseUrl: "https://id.example.com", fetch: f.fetch, deviceId: false });
+    await iam.signup.start({ environmentId: "env", email: "a@example.com", name: "A" });
+    await iam.signup.start({ environmentId: "env", email: "a@example.com", name: "A", profile: { language: "es" } });
+    expect("profile" in f.bodies[0]).toBe(false);
+    expect(f.bodies[1].profile).toEqual({ language: "es" });
+  });
+
   it("treats an answer without status as code_sent", async () => {
     const f = fake(() => ({ challenge_id: "c1", expires_in: 600 }));
     const iam = createSignIn({ baseUrl: "https://id.example.com", fetch: f.fetch, deviceId: false });

@@ -28,8 +28,9 @@ Turn it on in the environment's [sign-in methods](sign-in-methods.md)
 The flow, headless ([identity API](../../reference/api/identity.md)) or hosted:
 
 1. `POST /identity/v1/signup` `{environment_id, email, name, password?,
-   locale?, accept_terms?, waitlist_token?}` → 202 `{challenge_id, status,
-   message, expires_in}` and an `email_verification`
+   locale?, accept_terms?, waitlist_token?, profile?}` → 202 `{challenge_id,
+   status, message, expires_in}` (`profile`: see [profile at
+   sign-up](../organizations/user-profiles.md#profile-at-sign-up)) and an `email_verification`
    code by email (`status` is `code_sent`; `waitlisted` with the [waitlist](#waitlist) on). The password follows the [password
    policy](password-policy.md) of the sign-up organization; without one the
    account signs in with email codes (only when the organization allows them).

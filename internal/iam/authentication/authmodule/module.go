@@ -112,6 +112,9 @@ type Module struct {
 	// Risk sets risk evaluation (restrictions, detections, attempts) once
 	// the risk module is built; without it sign-in never consults risk.
 	Risk func(authentication.Risk)
+	// SignupProfiles sets what checks the profile of a sign-up, once the
+	// user module is built; without it sign-ups cannot carry one.
+	SignupProfiles func(authentication.SignupProfiles)
 	// WaitDeliveries waits for code emails still being sent after their
 	// response (shutdown, tests).
 	WaitDeliveries func(timeout time.Duration) bool
@@ -233,6 +236,7 @@ func New(deps Deps) Module {
 		SMS: sms, SMSQueries: sms, SMSHTTP: authhttp.NewSMSHandler(sms, sms, deps.ActorID),
 		Brand:          func(b authentication.Branding) { branding.b.Store(&b) },
 		Risk:           service.SetRisk,
+		SignupProfiles: service.SetSignupProfiles,
 		WaitDeliveries: service.WaitDeliveries,
 		Jobs: []worker.Job{
 			// Completed and rejected waitlist entries past the retention.

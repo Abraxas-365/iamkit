@@ -38849,6 +38849,14 @@
                   "password": {
                     "type": "string"
                   },
+                  "profile": {
+                    "anyOf": [
+                      {},
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "waitlist_token": {
                     "type": "string"
                   }

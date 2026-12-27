@@ -8,6 +8,62 @@ import (
 	"github.com/gofiber/fiber/v2"
 )
 
+// TestSignupProfile covers the profile given at sign-up: only attributes
+// users may write, the same refusal for new and existing addresses, checked
+// again by the code, stored on the account and cleared from the sign-up.
+func TestSignupProfile(t *testing.T) {
+	e := newEnv(t)
+	e.Must("PUT", e.Base+"/sign-in-policy", e.Owner, fiber.Map{"allow_password": true, "allow_email_code": true, "allow_signup": true, "signup_organization_id": e.Org}, 200)
+	signup := func(email string, profile any, status int) Response {
+		return e.Must("POST", "/identity/v1/signup", "", fiber.Map{"environment_id": e.EnvID, "email": email, "name": "P", "password": "a long enough password", "profile": profile}, status)
+	}
+	verify := func(r Response, status int) Response {
+		mail, _ := e.Mail.Last("email_verification")
+		return e.Must("POST", "/identity/v1/signup/verify", "", fiber.Map{"environment_id": e.EnvID, "challenge_id": r.JSON["challenge_id"], "code": mail.Code}, status)
+	}
+	profileOf := func(r Response) map[string]any {
+		return e.Must("GET", e.Base+"/users/"+r.JSON["user_id"].(string), e.Owner, nil, 200).JSON["profile"].(map[string]any)
+	}
+	schema := func(languages ...string) {
+		e.Must("PUT", e.Base+"/user-schema", e.Owner, fiber.Map{"schema": fiber.Map{
+			"type": "object", "additionalProperties": false, "required": []string{"employee_no", "language"},
+			"properties": fiber.Map{
+				"employee_no": fiber.Map{"type": "integer"},
+				"language":    fiber.Map{"type": "string", "enum": languages, "x-iamkit-self": "write"},
+				"nickname":    fiber.Map{"type": "string", "x-iamkit-self": "write"},
+			}}}, 200)
+	}
+
+	signup("a@example.com", fiber.Map{"language": "es"}, 403) // no schema
+	schema("en", "es")
+	signup("a@example.com", []int{1}, 400)
+	for _, email := range []string{"a@example.com", e.AliceEmail} {
+		signup(email, fiber.Map{"employee_no": 1, "language": "es"}, 403)
+		signup(email, fiber.Map{"language": "xx"}, 400)
+		signup(email, fiber.Map{"nickname": "Al"}, 400)
+	}
+	if n := count(t, e.DB, `SELECT count(*) FROM signups`); n != 0 {
+		t.Fatalf("refused sign-ups stored: %d", n)
+	}
+
+	pending := signup("a@example.com", fiber.Map{"language": "es"}, 202)
+	schema("en")
+	verify(pending, 400)
+	if n := count(t, e.DB, `SELECT count(*) FROM users WHERE email='a@example.com'`); n != 0 {
+		t.Fatal("account created with a stale profile")
+	}
+	schema("en", "es")
+	if got := profileOf(verify(pending, 201)); len(got) != 1 || got["language"] != "es" {
+		t.Fatalf("profile = %v", got)
+	}
+	if n := count(t, e.DB, `SELECT count(*) FROM signups WHERE profile IS NOT NULL`); n != 0 {
+		t.Fatalf("consumed sign-ups keep a profile: %d", n)
+	}
+	if got := profileOf(verify(signup("b@example.com", nil, 202), 201)); len(got) != 0 {
+		t.Fatalf("profile = %v", got)
+	}
+}
+
 // TestSignupJourney covers self-registration: the settings, the headless
 // API (never revealing existing accounts, verification before the account
 // exists) and the hosted "Create account" pages.

@@ -102,7 +102,8 @@ describe("SignInFlow", () => {
     );
     await flow.start("");
     flow.beginSignup();
-    await flow.signup({ email: "new@example.com", name: "New", password: "pw-long-enough" });
+    await flow.signup({ email: "new@example.com", name: "New", password: "pw-long-enough", profile: { language: "es" } });
+    expect(calls.find((c) => c.route === "POST /identity/v1/signup")!.body.profile).toEqual({ language: "es" });
     expect(flow.state.step).toBe("signup_verify");
     await flow.verifySignup("11112222");
     expect(calls.find((c) => c.route === "POST /identity/v1/login")!.body).toMatchObject({ organization_id: "signup-org", login: "new@example.com" });

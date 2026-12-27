@@ -4,6 +4,24 @@ Changes that can affect existing deployments, newest first. Each entry lists
 its **incompatible changes** first: what behaved differently before, and what
 to do about it.
 
+## Unreleased — Profile at sign-up
+
+### Incompatible changes
+
+- **`profile` on `POST /identity/v1/signup` is no longer ignored.** An
+  attribute the user may not write (or any, without a user schema) is 403 and
+  one that does not match the schema is 400. Requests without `profile` behave
+  as before.
+
+### Added
+
+- `POST /identity/v1/signup` takes `profile`: `x-iamkit-self: write` attributes
+  of the user schema, stored on the account when the emailed code is confirmed
+  and checked again at that point. `signup.start` in `@iamkit/js`, the sign-in
+  flow's `signup` in `@iamkit/react`, `SignupRequest.Profile` in the Go
+  `authclient`. Migration `028_signup_profile` adds the column.
+- `profileCompletion()` in `@iamkit/js` and `missing` in `useAccount()`.
+
 ## Unreleased — Profiles at creation and profile completion
 
 ### Incompatible changes

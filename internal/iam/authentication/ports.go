@@ -2,6 +2,7 @@ package authentication
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/Abraxas-365/iamkit/internal/iam/action"
@@ -448,6 +449,13 @@ type SignupTransaction interface {
 // SignupRepository begins self-registration transactions.
 type SignupRepository interface {
 	BeginSignup(ctx context.Context) (SignupTransaction, error)
+}
+
+// SignupProfiles checks the profile given at sign-up against the
+// environment's user schema and returns it as stored. Its refusals depend
+// only on the schema and the profile, never on the address.
+type SignupProfiles interface {
+	SignupProfile(ctx context.Context, environment identity.EnvironmentID, profile json.RawMessage) (json.RawMessage, error)
 }
 
 // Breaches reports whether a password appears in known data breaches.

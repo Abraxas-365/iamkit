@@ -142,6 +142,10 @@ type Queries interface {
 	// OwnProfile returns the x-iamkit-self properties of the user's profile
 	// and the required ones the user still has to fill in.
 	OwnProfile(ctx context.Context, environment identity.EnvironmentID, user identity.UserID) (OwnProfile, error)
+	// SignupProfile checks the profile a person gives for an account that
+	// does not exist, under the rules of a user's own change, and returns
+	// it as stored.
+	SignupProfile(ctx context.Context, environment identity.EnvironmentID, profile json.RawMessage) (json.RawMessage, error)
 	// Claims returns the claims of the user keyed by claim name: for the
 	// profile scope picture (the avatar), preferred_username (when set) and
 	// the x-iamkit-claim properties of the profile; for the phone scope

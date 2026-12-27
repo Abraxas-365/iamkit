@@ -158,7 +158,7 @@ answer `false` or `undefined` instead of throwing, and reload what they changed.
 
 | Hook | Returns |
 | --- | --- |
-| `useAccount()` | `profile`, `properties`, `updateProfile({name?, avatarUrl?})`, `updateProperties(patch)` (`null` removes a key), `phone.start/verify/remove`, `changePassword` |
+| `useAccount()` | `profile`, `properties`, `missing` (required properties still to fill in), `updateProfile({name?, avatarUrl?})`, `updateProperties(patch)` (`null` removes a key), `phone.start/verify/remove`, `changePassword` |
 | `usePassword()` | `changePassword(current, next)` |
 | `useSessions({limit?, offset?})` | `sessions`, `page`, `revoke(id)`, `revokeOthers()` |
 | `useConnectedApps({organizationId?})` | `apps`, `disconnect(app)` |

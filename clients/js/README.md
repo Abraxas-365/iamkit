@@ -53,7 +53,7 @@ location.assign(await iam.complete(ticket, result.tokens.access_token));
 | `mfa.verify` / `mfa.send` / `mfa.enroll` / `mfa.securityKey` | `/identity/v1/mfa/*` |
 | `federation.start` / `federation.finish` | `/identity/v1/federation/start`, `/federation/result` (PKCE) |
 | `federation.ldap` | `/identity/v1/federation/ldap/login` |
-| `signup.start` / `signup.verify` | `/identity/v1/signup[/verify]`; `start` answers `status` `code_sent` or `waitlisted` (waitlist on, no code sent) and takes `waitlistToken` from the approval link |
+| `signup.start` / `signup.verify` | `/identity/v1/signup[/verify]`; `start` answers `status` `code_sent` or `waitlisted` (waitlist on, no code sent) and takes `waitlistToken` from the approval link and `profile` (user schema properties the user may write) |
 | `invitation.preview` / `invitation.accept` | `/identity/v1/invitations/*` |
 | `organizations(accessToken, …)` | `GET /identity/v1/organizations` (see also `createAccount`) |
 | `complete(ticket, accessToken, approve?)` | `POST /oauth/authorize/complete` (JSON) |
@@ -112,6 +112,7 @@ const tokens = await account.switchOrganization(refreshToken, otherOrganizationI
 | `me()` / `updateMe({name?, avatarUrl?})` | `GET`/`PATCH /identity/v1/me` |
 | `properties()` / `updateProperties(profile)` | `GET`/`PATCH /identity/v1/me/profile` (self-service profile properties) |
 | `missingProperties()` | `GET /identity/v1/me/profile` → `missing`: required properties the user still has to fill in |
+| `profileCompletion()` | Both in one request: `{properties, missing}` |
 | `phone.start(phone)` / `phone.verify(phone, code)` / `phone.remove()` | `/identity/v1/me/phone[/verify]` |
 | `changePassword(current, next)` | `POST /identity/v1/me/password` → `{sessions_revoked}` |
 | `sessions.list({limit?, offset?})` / `sessions.revoke(id)` / `sessions.revokeOthers()` | `/identity/v1/me/sessions[/:id\|/revoke-others]` |

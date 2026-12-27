@@ -631,6 +631,10 @@ type SignupRequest struct {
 	// approval emailed (?waitlist=<token>); it skips the waitlist, and the
 	// email must be the approved one.
 	WaitlistToken string `json:"waitlist_token,omitempty"`
+	// Profile sets attributes of the environment's user schema that users
+	// may write themselves (x-iamkit-self: write). When set it must match
+	// the schema (else 400 PROFILE_SCHEMA; 403 for any other attribute).
+	Profile map[string]any `json:"profile,omitempty"`
 }
 
 // SignedUp is the account a completed sign-up created.

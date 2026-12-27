@@ -2,6 +2,7 @@ package authsvc
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 	"time"
 
@@ -248,6 +249,71 @@ func TestSignup(t *testing.T) {
 	}
 	if v := out.Verified(); v.User != out.User || v.Method != authentication.MethodPassword {
 		t.Fatalf("verified: %+v", v)
+	}
+}
+
+// signupProfiles accepts any profile until refuse is set, and returns it
+// normalized.
+type signupProfiles struct {
+	refuse error
+	calls  int
+}
+
+func (p *signupProfiles) SignupProfile(_ context.Context, _ identity.EnvironmentID, profile json.RawMessage) (json.RawMessage, error) {
+	p.calls++
+	if p.refuse != nil {
+		return nil, p.refuse
+	}
+	return json.RawMessage(`{"checked":` + string(profile) + `}`), nil
+}
+
+// A profile is checked before the address is looked up, parked as checked,
+// and checked again by the code.
+func TestSignupProfile(t *testing.T) {
+	store := newSignupStore()
+	s := signupService(store, signupPolicy(), &recordingDelivery{})
+	env := testBoundary().EnvironmentID
+	input := signupInput()
+	input.Profile = json.RawMessage(`{"a":1}`)
+	if _, err := s.Signup(context.Background(), input); err == nil {
+		t.Fatal("a profile was accepted with nothing to check it")
+	}
+	profiles := &signupProfiles{}
+	s.SetSignupProfiles(profiles)
+	id, err := startSignup(s, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(store.pending[id].Profile); got != `{"checked":{"a":1}}` {
+		t.Fatalf("pending profile = %s", got)
+	}
+	profiles.refuse = errx.Validation("schema changed")
+	if _, err = s.CompleteSignup(context.Background(), env, id, "12345678"); message(err) != "schema changed" || len(store.joined) != 0 {
+		t.Fatalf("stale profile: %v joined=%d", err, len(store.joined))
+	}
+	for name, exists := range map[string]bool{"new": false, "account": true} {
+		store.exists = exists
+		if _, err = s.Signup(context.Background(), input); message(err) != "schema changed" {
+			t.Fatalf("%s address: %v", name, err)
+		}
+	}
+	store.exists, profiles.refuse = false, nil
+	if _, err = s.CompleteSignup(context.Background(), env, id, "12345678"); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(store.joined[0].Profile); got != `{"checked":{"checked":{"a":1}}}` {
+		t.Fatalf("joined profile = %s", got)
+	}
+
+	profiles.calls = 0
+	for _, none := range []string{"", "null", " null "} {
+		input.Profile = json.RawMessage(none)
+		if id, err = startSignup(s, input); err != nil || store.pending[id].Profile != nil {
+			t.Fatalf("profile %q: %v", none, err)
+		}
+	}
+	if _, err = s.CompleteSignup(context.Background(), env, id, "12345678"); err != nil || profiles.calls != 0 {
+		t.Fatalf("no profile: %v checks=%d", err, profiles.calls)
 	}
 }
 

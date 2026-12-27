@@ -3,6 +3,7 @@ package authsvc
 import (
 	"context"
 	"crypto/subtle"
+	"encoding/json"
 	"strings"
 	"time"
 
@@ -21,6 +22,18 @@ var _ authentication.SignupCommands = (*Service)(nil)
 // SetSignups enables self-registration (without it every sign-up is
 // refused as disabled).
 func (s *Service) SetSignups(r authentication.SignupRepository) { s.signups = r }
+
+// SetSignupProfiles lets sign-ups carry a profile (without it one that does
+// is refused).
+func (s *Service) SetSignupProfiles(p authentication.SignupProfiles) { s.profiles = p }
+
+// signupProfile checks the profile of a sign-up.
+func (s *Service) signupProfile(ctx context.Context, environment identity.EnvironmentID, profile json.RawMessage) (json.RawMessage, error) {
+	if s.profiles == nil {
+		return nil, errx.Forbidden("profile is not accepted at sign-up")
+	}
+	return s.profiles.SignupProfile(ctx, environment, profile)
+}
 
 // SetSignupFloor sets the least time a successful Signup takes to answer
 // (default config.SignupAnswerFloor; 0 turns the floor off, tests).
@@ -54,7 +67,8 @@ func signupMethod(passwordHash string) string {
 
 // Signup emails a code confirming the address. Refusals that depend only on
 // configuration (sign-up off, a method not allowed, a password the policy
-// rejects, an email domain whose organization enforces single sign-on) are
+// rejects, a profile the user schema rejects, an email domain whose
+// organization enforces single sign-on) are
 // answered; an email with an account gets the same answer as a new one and
 // no email, so sign-up never reveals which addresses have accounts.
 func (s *Service) Signup(ctx context.Context, input authentication.Signup) (result authentication.SignupResult, err error) {
@@ -118,6 +132,12 @@ func (s *Service) Signup(ctx context.Context, input authentication.Signup) (resu
 		now := time.Now()
 		accepted = &now
 	}
+	var profile json.RawMessage
+	if !input.NoProfile() {
+		if profile, err = s.signupProfile(ctx, input.Environment, input.Profile); err != nil {
+			return authentication.SignupResult{}, err
+		}
+	}
 	email, _ := identity.Email(input.Email)
 	var hash string
 	switch {
@@ -173,7 +193,7 @@ func (s *Service) Signup(ctx context.Context, input authentication.Signup) (resu
 		return authentication.SignupResult{}, err
 	}
 	pending := authentication.PendingSignup{ID: id, Environment: input.Environment, Email: email, Name: strings.TrimSpace(input.Name),
-		PasswordHash: hash, Hash: s.secrets.Hash(id.String() + ":" + code), Expires: time.Now().Add(config.ChallengeTTL), TermsAccepted: accepted, WaitlistEntry: entry}
+		PasswordHash: hash, Hash: s.secrets.Hash(id.String() + ":" + code), Expires: time.Now().Add(config.ChallengeTTL), TermsAccepted: accepted, WaitlistEntry: entry, Profile: profile}
 	if err = tx.CreateSignup(ctx, pending); err != nil {
 		return authentication.SignupResult{}, err
 	}
@@ -207,7 +227,8 @@ func (s *Service) send(ctx context.Context, environment identity.EnvironmentID, 
 
 // CompleteSignup checks the emailed code and creates the account. Five
 // wrong codes end the sign-up. The configuration is checked again: turning
-// sign-up off (or the new account's method) stops sign-ups in flight.
+// sign-up off (or the new account's method), or a user schema the given
+// profile no longer matches, stops sign-ups in flight.
 func (s *Service) CompleteSignup(ctx context.Context, environment identity.EnvironmentID, signup identity.ChallengeID, code string) (authentication.SignedUp, error) {
 	if environment.IsZero() || signup.IsZero() || len(code) != 8 {
 		return authentication.SignedUp{}, errx.Unauthorized("invalid challenge")
@@ -266,6 +287,12 @@ func (s *Service) CompleteSignup(ctx context.Context, environment identity.Envir
 	if required {
 		return authentication.SignedUp{}, errSSORequired()
 	}
+	profile := row.Profile
+	if len(profile) > 0 {
+		if profile, err = s.signupProfile(ctx, environment, profile); err != nil {
+			return authentication.SignedUp{}, err
+		}
+	}
 	if s.usage != nil {
 		if err = s.usage.Admit(ctx, environment, usage.LimitUsers); err != nil {
 			return authentication.SignedUp{}, err
@@ -280,7 +307,7 @@ func (s *Service) CompleteSignup(ctx context.Context, environment identity.Envir
 	}
 	user := identity.NewUserID()
 	err = tx.Join(ctx, authentication.Joining{Signup: signup, User: user, Environment: environment, Organization: policy.SignupOrganization,
-		Group: policy.SignupGroup, Email: row.Email, Name: row.Name, PasswordHash: row.PasswordHash, TermsAccepted: row.TermsAccepted, WaitlistEntry: row.WaitlistEntry})
+		Group: policy.SignupGroup, Email: row.Email, Name: row.Name, PasswordHash: row.PasswordHash, TermsAccepted: row.TermsAccepted, WaitlistEntry: row.WaitlistEntry, Profile: profile})
 	if err != nil {
 		return authentication.SignedUp{}, err
 	}

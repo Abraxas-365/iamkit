@@ -353,6 +353,7 @@ func New(db *sqlx.DB, key *rsa.PrivateKey, issuer string, delivery authenticatio
 	mfaModule.Deliver(authenticationModule.DeliveryService, authenticationModule.SMS)
 	userModule := usermodule.New(usermodule.Deps{DB: db, Passwords: authpassword.Hasher{}, Actions: actionModule.Runner, Quota: usageModule.Commands, ActorID: server.OperatorID, PasswordPolicy: authenticationModule.PasswordPolicies, SMS: authenticationModule.SMS})
 	s.Users = userModule.HTTP
+	authenticationModule.SignupProfiles(userModule.Queries)
 	apiKeyModule := apikeymodule.New(apikeymodule.Deps{DB: db, Secrets: cryptox.Generator{}, ActorID: server.OperatorID})
 	s.APIKeys = apiKeyModule.HTTP
 	s.APIKeySelf = apiKeyModule.Self(func(c *fiber.Ctx, environment identity.EnvironmentID, audience string) (authentication.Token, error) {

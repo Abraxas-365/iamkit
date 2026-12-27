@@ -361,11 +361,13 @@ export class SignIn {
      * `"waitlisted"` instead: no code was sent (show "you're on the list")
      * and `challengeId` is not usable. Once approved, the person gets a link
      * with `?waitlist=<token>`: pass it as `waitlistToken` to sign up.
+     * `profile` sets user schema properties the user may write
+     * (`x-iamkit-self: write`); one that does not match the schema is refused.
      */
-    start: async (input: { environmentId: string; email: string; name: string; password?: string; locale?: string; acceptTerms?: boolean; waitlistToken?: string } & Signals): Promise<{ challengeId: string; expiresIn: number; status: SignupStatus }> => {
+    start: async (input: { environmentId: string; email: string; name: string; password?: string; locale?: string; acceptTerms?: boolean; waitlistToken?: string; profile?: Record<string, unknown> } & Signals): Promise<{ challengeId: string; expiresIn: number; status: SignupStatus }> => {
       const out = await unwrap(
         this.client.POST("/identity/v1/signup", {
-          body: this.signals({ environment_id: input.environmentId, email: input.email, name: input.name, password: input.password, locale: input.locale, accept_terms: input.acceptTerms, waitlist_token: input.waitlistToken || undefined }, input),
+          body: this.signals({ environment_id: input.environmentId, email: input.email, name: input.name, password: input.password, locale: input.locale, accept_terms: input.acceptTerms, waitlist_token: input.waitlistToken || undefined, profile: input.profile }, input),
         }),
       );
       return { challengeId: out.challenge_id, expiresIn: out.expires_in, status: out.status === "waitlisted" ? "waitlisted" : "code_sent" };

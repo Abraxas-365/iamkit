@@ -27850,6 +27850,7 @@ export interface operations {
                     locale?: string;
                     name?: string;
                     password?: string;
+                    profile?: unknown | null;
                     waitlist_token?: string;
                 };
             };

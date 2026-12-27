@@ -68,6 +68,7 @@ describe("createAccount", () => {
   it("lists the required properties the user still has to fill in", async () => {
     const { account, calls } = setup(() => ({ body: { profile: {}, missing: ["language"] } }));
     expect(await account.missingProperties()).toEqual(["language"]);
+    expect(await account.profileCompletion()).toEqual({ properties: {}, missing: ["language"] });
     expect(calls[0]).toMatchObject({ method: "GET", path: "/identity/v1/me/profile", query: scope });
   });
 

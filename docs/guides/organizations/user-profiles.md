@@ -89,8 +89,36 @@ curl "$BASE/environments/$ENV/users" -d '{"name":"Ada","email":"ada@example.com"
 
 A `profile` that is sent must match the whole schema (400 otherwise, and no
 user is created). Without one the user is created with an empty profile, even
-when the schema has `required` attributes: sign-up, single sign-on, SCIM and
-invitations create users that way. Organization administrators cannot set it.
+when the schema has `required` attributes: sign-up without a profile, single
+sign-on, SCIM and invitations create users that way. Organization
+administrators cannot set it.
+
+## Profile at sign-up
+
+[Self-service sign-up](../sign-in/signup-and-onboarding.md#self-service-sign-up)
+takes an optional `profile`, so a sign-up form can ask for attributes together
+with the name and email:
+
+```sh
+curl "$BASE/identity/v1/signup" -d '{"environment_id":"'$ENV'","email":"ada@example.com",
+  "name":"Ada","password":"…","profile":{"nickname":"Al"}}'
+```
+
+It follows the [self-service](#self-service) rules: only `x-iamkit-self: write`
+attributes (others are 403), matching the schema (else 400), and `required`
+attributes the user cannot write do not block it. A new address and one that
+already has an account are refused alike.
+
+The profile is checked again when the person enters the emailed code: if the
+schema changed and no longer accepts it, `/signup/verify` refuses it (400, or
+403 when the user may no longer write an attribute) and no account is created;
+start the sign-up again. A request the
+[waitlist](../sign-in/waitlist.md) takes does not keep its profile: send it
+again with the `waitlist_token`. The hosted sign-up page does not ask for
+attributes; use [`missing`](#complete-a-profile-after-sign-in) after sign-in.
+
+In `@iamkit/js`, pass `profile` to `signup.start`; in `@iamkit/react`, to the
+flow's `signup`; in Go, set `authclient.SignupRequest.Profile`.
 
 ## Self-service
 
@@ -125,7 +153,7 @@ if (missing.length > 0) {
 ```
 
 In Go, `authclient` has `ProfileCompletion` (the profile and `missing`) and
-`UpdateProfileAttributes`. IAMKit does not hold the sign-in back: the
+`UpdateProfileAttributes`; in React, `useAccount()` has `missing`. IAMKit does not hold the sign-in back: the
 application decides whether to let the user continue.
 
 ## Avatars
