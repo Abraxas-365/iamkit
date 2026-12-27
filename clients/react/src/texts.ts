@@ -25,6 +25,8 @@ export const defaultTexts: Record<string, string> = {
   "hosted.title.waitlisted": "You're on the waitlist",
   "hosted.notice.waitlisted": "Thanks! If %s can join, we'll email you when your spot is ready.",
   "hosted.title.redirecting": "Signing you in",
+  "hosted.device.approved_title": "Device connected",
+  "hosted.device.approved": "You are signed in on your device. You can close this window and return to it.",
   "hosted.notice.code_sent": "If the account can sign in with a code, we sent an 8-digit code to %s.",
   "hosted.notice.signup_sent": "Enter the 8-digit code we sent to %s. If this email already has an account, sign in instead.",
   "hosted.notice.reset_sent": "If the account exists, we sent an 8-digit code to %s.",

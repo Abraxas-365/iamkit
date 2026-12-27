@@ -431,10 +431,12 @@ export class SignIn {
         headers: { Accept: "application/json" },
       }),
     );
-    if (!out?.redirect_to) {
+    // (A device ticket answers `{status}`: see `DeviceApproval`.)
+    const redirect = out && "redirect_to" in out ? out.redirect_to : undefined;
+    if (!redirect) {
       throw new IAMKitError(502, "ERROR", "the consent decision returned no redirect");
     }
-    return out.redirect_to;
+    return redirect;
   }
 
   private requireStorage(): VerifierStore {

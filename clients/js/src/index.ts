@@ -1,5 +1,6 @@
 export { IAMKitError, ErrorCodes, toError, captchaProvider, isCaptchaRequired, isChallengeUnavailable, isRiskChallenge, isSignInBlocked } from "./errors.js";
 export { createDeviceId, deviceKey } from "./device.js";
+export { DeviceApproval, createDeviceApproval, type DeviceApprovalOptions, type DeviceDecision, type DeviceInfo, type DeviceLookup } from "./device-approval.js";
 export { challengeOf, createVerifier } from "./pkce.js";
 export { getAssertion, webauthnSupported } from "./webauthn.js";
 export {

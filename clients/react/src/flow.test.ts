@@ -177,4 +177,16 @@ describe("SignInFlow", () => {
     await hosted.flow.start("");
     expect(hosted.went).toEqual([consent.hosted_url]);
   });
+
+  it("ends a device approval on the approved step without navigating", async () => {
+    const { flow, went } = setup({
+      "POST /identity/v1/login": () => json(200, pair),
+      "POST /oauth/authorize/complete": () => json(200, { status: "device_approved" }),
+    });
+    await flow.start("");
+    await flow.identify("ada@example.com");
+    await flow.submitPassword("pw");
+    expect(flow.state.step).toBe("device_approved");
+    expect(went).toEqual([]);
+  });
 });

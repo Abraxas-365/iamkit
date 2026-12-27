@@ -59,6 +59,22 @@ location.assign(await iam.complete(ticket, result.tokens.access_token));
 | `complete(ticket, accessToken, approve?)` | `POST /oauth/authorize/complete` (JSON) |
 | `getCaptchaConfig(env)` | `GET /identity/v1/captcha/:environment` (public) |
 
+### Custom device approval page
+
+`createDeviceApproval({baseUrl})` serves the page a device's
+`verification_uri` opens (clients with `device_ui: "custom"`):
+
+| Call | Route |
+|------|-------|
+| `lookup(userCode, {captchaToken?})` | `POST /identity/v1/device/lookup` → ticket + `device` (application, scopes); sets the binding cookie |
+| `authorization(ticket)` | `GET /identity/v1/authorize/:ticket` (reload) |
+| `approve(ticket, accessToken)` | `POST /oauth/authorize/complete` → `{status:"device_approved"}` |
+| `deny(ticket)` | `POST /identity/v1/device/deny` → `{status:"device_denied"}` |
+
+Sign in between `lookup` and `approve` with `createSignIn` and
+`boundaryOf(found, organizationId)`. Errors: `ErrorCodes.DeviceCodeInvalid`,
+`DeviceUIHosted` (`details.hosted_url`), `CaptchaRequired`.
+
 Every sign-in step resolves a `SignInResult`: `{status: "signed_in", tokens}`
 or `{status: "mfa_required", mfa}`. Failures throw `IAMKitError` with the
 HTTP `status`, IAMKit's `code` (see `ErrorCodes`, e.g.

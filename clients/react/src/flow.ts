@@ -18,6 +18,7 @@ export type Step =
   | "signup_verify" // the emailed verification code
   | "waitlisted" // the environment's waitlist took the sign-up: no code was sent, wait for the approval email
   | "consent" // the user allows or denies what the client asks (`state.consent`; environments with `consent_ui` custom)
+  | "device_approved" // the ticket approved a device (custom device approval page): tell the user to return to the device
   | "redirecting" // leaving for the identity provider or back to the client
   | "failed"; // the ticket cannot continue (expired, other browser, …)
 
@@ -517,6 +518,11 @@ export class SignInFlow {
     this.password = "";
     const tokens = result.tokens;
     const done = await this.iam.completion(this.options.ticket, tokens.access_token);
+    if (!done.redirect_to && (done as { status?: string }).status === "device_approved") {
+      // A device ticket (`DeviceApproval.lookup`): there is no client to go back to.
+      this.set({ step: "device_approved", recoveryCodes: tokens.recovery_codes ?? undefined });
+      return;
+    }
     let consent: ConsentInfo | undefined;
     if (done.consent_required) {
       // The client asks for scopes the user has not allowed yet: the

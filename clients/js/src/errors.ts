@@ -62,6 +62,12 @@ export const ErrorCodes = {
   ConsentUIHosted: "CONSENT_UI_HOSTED",
   /** The authorization does not wait for consent (decided already, or never asked). */
   ConsentNotPending: "CONSENT_NOT_PENDING",
+  /** The user code is unknown, expired or decided (all look alike): ask the user to check the code on the device. */
+  DeviceCodeInvalid: "DEVICE_CODE_INVALID",
+  /** The client's devices are approved on IAMKit's page (`device_ui` hosted): navigate to `details.hosted_url`. */
+  DeviceUIHosted: "DEVICE_UI_HOSTED",
+  /** The ticket does not approve a device. */
+  NotADeviceAuthorization: "NOT_A_DEVICE_AUTHORIZATION",
 } as const;
 
 function codeOf(error: unknown, code: string): error is IAMKitError {

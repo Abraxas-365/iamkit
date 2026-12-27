@@ -347,6 +347,26 @@ export function SignInForm(props: SignInFormProps) {
     case "consent":
       body = state.consent ? <Consent consent={state.consent} t={t} part={part} error={error} busy={busy} decide={(approve) => void flow.consent(approve)} /> : null;
       break;
+    case "device_approved":
+      body = (
+        <>
+          {title("hosted.device.approved_title")}
+          {subtitle(t("hosted.device.approved"))}
+          {state.recoveryCodes?.length ? (
+            <>
+              <p {...part("notice")}>{t("hosted.subtitle.recovery")}</p>
+              <ul {...part("codes")}>
+                {state.recoveryCodes.map((c) => (
+                  <li key={c}>
+                    <code>{c}</code>
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </>
+      );
+      break;
     case "redirecting":
       body = state.recoveryCodes?.length ? (
         <>
