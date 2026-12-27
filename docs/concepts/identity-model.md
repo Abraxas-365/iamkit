@@ -4,7 +4,40 @@ A workspace is the operator authority boundary. Projects group isolated
 environments. Use separate environments for development, staging and production;
 a user ID from one environment is not a user in another.
 
-Within an environment:
+## One project, several products
+
+A project is not limited to one app. It can hold a whole family of products that
+share the same people and customers:
+
+```text
+Project "Acme Suite"
+└── Environment "production"
+    ├── Users and organizations      shared by every product below
+    ├── Applications                 Web App, Mobile App, Back office
+    └── Resources                    Invoices API, Payroll API, Reports API
+                                     each with its own permissions and roles
+```
+
+A person has one account and one membership per organization, and receives roles
+for each resource separately: Alice can be an administrator in Invoices and have
+no access to Payroll. A role belongs to one resource, and each access token is
+for one resource. To give access to several products at once, assign one role of
+each, or bind those roles to a group.
+
+**Which one do I need?**
+
+| Situation | Create |
+| --- | --- |
+| Another product for the same users and customers | A resource (and an application, if it has its own client) in the same project |
+| A product whose users and customers must be separate | Another project |
+| Development, staging and production of the same products | Environments of one project |
+| Another customer company using your products | An organization, not a project |
+
+Deciding between a resource and a project comes down to one question: do they
+share users and organizations? Users, organizations and roles are never shared
+between projects, or between environments of the same project.
+
+## Inside an environment
 
 - **User:** local identity, optional password, OTP preference and metadata.
 - **Organization:** tenant/business membership boundary. One user may belong to

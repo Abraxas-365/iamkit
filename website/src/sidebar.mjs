@@ -55,6 +55,7 @@ export const sidebar = [
     page('guides/authorization/index', 'Overview'),
     page('concepts/authorization', 'Roles and permissions'),
     page('guides/applications/permissions-as-code', 'Permissions as code'),
+    page('guides/authorization/resource-administrators', 'Administrators of one resource'),
     page('guides/machines/api-keys', 'API keys'),
   ]),
   group('Machines and services', [

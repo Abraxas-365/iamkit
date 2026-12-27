@@ -27,6 +27,9 @@ Keep the catalog and role definitions in your repository with
 [permissions as code](../applications/permissions-as-code.md). This keeps the
 strings your backend checks aligned with the configuration in IAMKit.
 
+To let someone manage access to a single product from inside that product, see
+[administrators of one resource](resource-administrators.md).
+
 ## Enforce access in your application
 
 Use [API middleware](../../reference/sdk/index.md) or a verifier to check the

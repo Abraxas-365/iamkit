@@ -382,10 +382,26 @@ Workspace — operators and management credentials
         └── Events, webhooks, actions, signing keys, branding, limits
 ```
 
+**A project can hold several products, not just one app.** Each environment of
+the project has one set of users and organizations, and as many applications and
+resources (APIs) as you need. For example, Invoices, Payroll and Reports can be
+three resources of one project: people have a single account, belong to the same
+organizations, and receive roles for each product separately. Being an
+administrator in Invoices gives no access to Payroll.
+
+- **Same users and customers?** Add the new product as a resource of the same
+  project, plus an application if it has its own client.
+- **Users and customers that must stay separate?** Create another project.
+
+See the [identity model](docs/concepts/identity-model.md#one-project-several-products).
+
 There is no special `iam` application or wildcard administrative permission.
 Each environment has a built-in IAM resource with explicit permissions for the
 scoped management API. Organization membership and job titles never imply
-workspace operator authority.
+workspace operator authority. To let someone manage access to a single product
+from inside it, follow
+[administrators of one resource](docs/guides/authorization/resource-administrators.md),
+which includes a runnable example.
 
 Also included:
 

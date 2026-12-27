@@ -17,7 +17,9 @@ bash docs/examples/deployment/smoke.sh
 The smoke test creates only disposable named Docker resources. It checks non-root
 key access, explicit bootstrap, provisioning, password login, introspection,
 cross-tenant login rejection and restart. It is not a TLS/provider/restore test.
-The Go example's compilation does not prove a live API integration by itself.
+The Go example's compilation does not prove a live API integration by itself;
+`TestResourceAdminExample` in the e2e suite runs its `resource-admin` service
+against a real server.
 
 `check_docs.py` checks local Markdown links/heading anchors across human-facing
 Markdown files, SVG XML, trailing whitespace and accidental PEM private keys in
