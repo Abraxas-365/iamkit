@@ -4,6 +4,41 @@ Changes that can affect existing deployments, newest first. Each entry lists
 its **incompatible changes** first: what behaved differently before, and what
 to do about it.
 
+## Unreleased — Custom device approval page
+
+### Incompatible changes
+
+None. `device_ui` defaults to `hosted`, which behaves exactly as before
+(`/hosted/device`, `verification_uri` = `<issuer>/hosted/device`).
+
+### Added
+
+- **OAuth clients choose where users approve device codes** (RFC 8628):
+  `device_ui` `hosted` (default) or `custom`, with `device_verification_uri`
+  (HTTPS, or http on loopback; required with `custom`). A `custom` client
+  needs no `hosted_login`; `/oauth/device_authorization` answers its URI as
+  `verification_uri` and with `?user_code=` as `verification_uri_complete`.
+  Management API, console (client page → **Device approval page**), CLI
+  (`--device-ui`, `--device-verification-uri`), Go SDK (`iamclient`).
+  Migration `027_device_approval_ui` adds the two columns.
+- **Identity API for the custom page:** `POST /identity/v1/device/lookup`
+  (`user_code`, `captcha_token?`) opens the same authorization ticket and
+  binding cookie the custom sign-in journey uses and describes the device
+  (application, scopes, expiry) plus the usual sign-in description;
+  `POST /oauth/authorize/complete` approves it (`200 {"status":"device_approved"}`,
+  audited `oauth.device_approved`); `POST /identity/v1/device/deny` refuses it
+  (the device's poll gets `access_denied`). Stable error codes
+  `DEVICE_CODE_INVALID` (404), `DEVICE_UI_HOSTED` (403, `details.hosted_url`),
+  `NOT_A_DEVICE_AUTHORIZATION` (409); 10 requests/min per IP like the hosted
+  page; the environment's CAPTCHA applies. Codes of `custom` clients are not
+  found on `/hosted/device`.
+- `@iamkit/js` `createDeviceApproval` (`lookup`, `authorization`, `approve`,
+  `deny`), `ErrorCodes.DeviceCodeInvalid`/`DeviceUIHosted`; `@iamkit/react`
+  `SignInFlow` ends on step `device_approved` for a device ticket.
+  `POST /oauth/authorize/complete` and the ticket description now include
+  the `DeviceApproval` / `device` shapes in the OpenAPI document (generated
+  TypeScript unions widen accordingly).
+
 ## Unreleased — Resource servers match introspection to the token
 
 ### Incompatible changes

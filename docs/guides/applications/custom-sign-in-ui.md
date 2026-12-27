@@ -198,10 +198,104 @@ see [bot protection](../sign-in/bot-protection.md#headless-custom-sign-in-ui) an
 
 See the package READMEs for every call and error code.
 
+## Custom device approval page
+
+A [device](oauth-oidc.md#devices-without-a-browser-device-authorization-grant)
+(TV, CLI, IoT) shows a code and sends the user to a page to approve it.
+By default that page is IAMKit's [`/hosted/device`](hosted-login.md#device-approval);
+a client can instead send users to **a page of your own** (say
+`https://app.example.com/device`) and approve through the identity API, with
+the sign-in UI described above. The device flow itself (`/oauth/device_authorization`,
+polling `/oauth/token`) is unchanged.
+
+**Set up.** On the client, `device_ui: "custom"` and `device_verification_uri`
+(https, or http on loopback; ≤ 2048 characters; no credentials or fragment;
+its query is kept) with the `device_code` grant; add the page's origin to
+`allowed_origins`. The client needs no `hosted_login`. Console: client page →
+**Device approval page**; CLI: `iam oauth-clients create|update --device-ui
+custom --device-verification-uri https://app.example.com/device`; SDK:
+`iamclient.OAuthClient.DeviceUI`. `device_ui` defaults to `hosted`, which
+behaves exactly as before. Devices of a `custom` client are told
+`verification_uri` = your URI and `verification_uri_complete` = your URI with
+`user_code=BCDF-GHJK` added. Codes of a `custom` client are not found at
+`/hosted/device`, and the identity API below refuses a `hosted` client's codes.
+
+```text
+Device → IAMKit POST /oauth/device_authorization → user_code + verification_uri (yours)
+User → your page /device?user_code=BCDF-GHJK
+Page → IAMKit POST /identity/v1/device/lookup {user_code}    (credentials: include)
+IAMKit → page: {authorization_ticket, device:{application_name, client, scopes[], expires_in…},
+                methods, connections, branding, texts, …} + __Host-iamkit-authorization cookie
+Page → shows who asks and what; the user signs in with SignIn (same journeys as above)
+Page → IAMKit POST /oauth/authorize/complete  Bearer access token + cookie → {"status":"device_approved"}
+   or  POST /identity/v1/device/deny {authorization_ticket}  → {"status":"device_denied"}
+Device → polls /oauth/token → tokens (or access_denied)
+```
+
+`POST /identity/v1/device/lookup` takes `{"user_code", "captcha_token"?}`
+(case, spaces and dashes in the code are ignored). It runs the same checks as
+the hosted page: the client must be active and have the device grant, the
+code must be live (unknown, expired and already decided codes all answer
+the same 404 `DEVICE_CODE_INVALID`), and a CAPTCHA-protected environment
+answers 403 `CAPTCHA_REQUIRED` until `captcha_token` is sent (the widget is
+in the error, as for [headless sign-in](../sign-in/bot-protection.md#headless-custom-sign-in-ui)).
+It answers the [ticket description](#read-the-ticket) plus `device`
+(`user_code`, `application_name`, `client` as in consent, `scopes` with display
+names and descriptions, `expires_at`, `expires_in`) and the ticket as
+`authorization_ticket`; the binding cookie ties the ticket to this browser.
+**The device code never leaves IAMKit.** Refusals are stable:
+
+| Status | `error.code` | Meaning |
+| --- | --- | --- |
+| 404 | `DEVICE_CODE_INVALID` | Unknown, expired, decided, or its client no longer allows it (indistinguishable on purpose) |
+| 403 | `DEVICE_UI_HOSTED` | The client approves on the hosted page; `details.hosted_url` is that page |
+| 403 | `CAPTCHA_REQUIRED` | Solve the widget, retry with `captcha_token` |
+| 409 | `NOT_A_DEVICE_AUTHORIZATION` | `device/deny` with the ticket of an ordinary authorization |
+| 429 | — | More than 10 lookups or denials per minute from one address (as `/hosted/device`) |
+
+Then sign the user in exactly as for an ordinary authorization (the ticket
+works with every `/identity/v1` step, including organization choice, second
+factor, risk challenge and CAPTCHA) and call `POST /oauth/authorize/complete`
+with the user's access token: for a device ticket it answers
+`200 {"status":"device_approved"}` (never a redirect, with or without
+`Accept: application/json`) and the device's next poll gets its tokens, once.
+The same checks as the code flow apply (token of the ticket's application and
+resource, organization hint, user allowed for the client). Approving is
+audited `oauth.device_approved`, exactly as on the hosted page. A backend
+that already holds the user's token (BFF) may skip the sign-in steps and
+call `complete` directly after `lookup`.
+
+`POST /identity/v1/device/deny` (`authorization_ticket`, binding cookie; no
+token) is "this wasn't me": the device's next poll answers `access_denied`
+and the ticket is spent. A code can be approved or denied once; a second
+decision, a ticket from another browser, or an expired one fails like any
+spent ticket (401). An approved code cannot be denied afterwards.
+
+With `@iamkit/js`:
+
+```ts
+import { createDeviceApproval, createSignIn, boundaryOf } from "@iamkit/js";
+
+const device = createDeviceApproval({ baseUrl: "https://id.example.com" });
+const iam = createSignIn({ baseUrl: "https://id.example.com" });
+
+const found = await device.lookup(userCode); // DEVICE_CODE_INVALID, DEVICE_UI_HOSTED, …
+// Show found.device.application_name and found.device.scopes, then sign in:
+const result = await iam.login(boundaryOf(found, organizationId), { login, password });
+if (result.status === "signed_in") {
+  await device.approve(found.authorization_ticket, result.tokens.access_token); // or device.deny(ticket)
+}
+```
+
+`@iamkit/react`: `<SignInForm ticket={found.authorization_ticket} />` runs the
+whole sign-in on the device ticket and ends on step `device_approved`
+(`hosted.device.approved_*` texts; nothing is navigated to).
+
 ## Verify
 
 `tests/e2e/custom_ui_test.go` covers the server contract: origin
-validation, per-route CORS, the ticket description, and JSON completion.
+validation, per-route CORS, the ticket description, and JSON completion;
+`tests/e2e/device_custom_ui_test.go` the custom device approval page.
 `examples/nextjs-login/e2e` replays the hosted journeys through
 `<SignInForm>` in Chromium against a real IAMKit (`bash e2e/run.sh`; the
 optional `custom-ui-parity` CI job).

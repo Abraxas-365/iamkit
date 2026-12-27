@@ -32,7 +32,7 @@ abuse policy where your exposure requires it.
 
 Device authorization user codes have 20⁸ (≈2.6×10¹⁰) values and live ten
 minutes; per-IP limits (`/oauth/device_authorization` at the general limit,
-`POST /hosted/device*` at 10/min) keep guessing impractical from one address.
+`POST /hosted/device*` and `POST /identity/v1/device/*` at 10/min) keep guessing impractical from one address.
 Behind a shared ingress limit, keep code entry at least as tight.
 
 At the edge, constrain request sizes/timeouts, trust only known proxy hops and

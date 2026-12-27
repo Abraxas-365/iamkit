@@ -409,6 +409,9 @@ Accepting does not sign the user in; they sign in through your app next.
 either refuse ("This wasn't me") or sign in through the journey above. The
 pages wear the client's (else the environment's) branding and language; when
 sign-in finishes they show "Device connected" instead of redirecting.
+A client with `device_ui: custom` sends its users to
+[a page of its own](custom-sign-in-ui.md#custom-device-approval-page)
+instead; `/hosted/device` does not find the codes of such clients.
 
 ## Security properties
 

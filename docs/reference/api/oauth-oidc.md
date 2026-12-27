@@ -11,7 +11,8 @@ issuer, including the public HTTPS origin.
 | `GET /hosted/login`, `POST /hosted/login/*` | [Hosted sign-in pages](../../guides/applications/hosted-login.md) (HTML forms); every step requires the ticket and binding cookie |
 | `GET,POST /hosted/invite` | Hosted invitation preview/accept (`token`) |
 | `POST /oauth/device_authorization` | RFC 8628; form `client_id` (+ client authentication), optional `scope`; `{device_code,user_code,verification_uri,verification_uri_complete,expires_in,interval}` |
-| `GET,POST /hosted/device`, `POST /hosted/device/approve`, `POST /hosted/device/deny` | Hosted device approval: enter the user code, confirm, then the hosted sign-in |
+| `GET,POST /hosted/device`, `POST /hosted/device/approve`, `POST /hosted/device/deny` | Hosted device approval: enter the user code, confirm, then the hosted sign-in (clients with `device_ui` `hosted`; codes of `custom` clients are not found here) |
+| `POST /identity/v1/device/lookup`, `POST /identity/v1/device/deny` | [Custom device approval page](../../guides/applications/custom-sign-in-ui.md#custom-device-approval-page) (clients with `device_ui` `custom`); finishing uses `POST /oauth/authorize/complete`, which answers `{status:"device_approved"}` for a device ticket |
 | `POST /oauth/token` | Form-encoded code, refresh, `client_credentials`, device code, token exchange or JWT-bearer grant; OAuth token response |
 | `POST /oauth/revoke` | Form-encoded `token`, client authentication; protocol revocation response |
 | `GET,POST /oauth/userinfo` | OIDC UserInfo; Bearer OAuth access token (or `access_token` form field on POST); `401` + `WWW-Authenticate: Bearer error="invalid_token"` otherwise |
@@ -106,7 +107,7 @@ session 30/min, device authorization the general limit, user-code entry
 (`POST /hosted/device*`) 10/min, SAML SSO 30/min, SAML metadata 60/min.
 
 **Device authorization grant** ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)).
-Clients need `hosted_login` and `urn:ietf:params:oauth:grant-type:device_code`
+Clients need `hosted_login` (or `device_ui` `custom`) and `urn:ietf:params:oauth:grant-type:device_code`
 in `grant_types`; others get `400 unauthorized_client`. `scope` must be a
 subset of `openid profile email phone offline_access` (else `invalid_scope`). The
 device code (`ik_device_…`) and the user code (8 letters from
@@ -214,13 +215,14 @@ license to retry old rotating credentials indiscriminately. Token endpoint error
 use OAuth fields (`error`, etc.), not the management JSON envelope.
 
 Client administration: POST/GET `/management/v1/environments/:environment/oauth-clients`,
-GET/PATCH `.../oauth-clients/:id` (`{hosted_login,redirect_uris,post_logout_redirect_uris,grant_types,access_token_format,backchannel_logout_uri,backchannel_logout_session_required,initiate_login_uri,token_endpoint_auth_method,token_endpoint_auth_signing_alg,jwks,jwks_uri}`, any of them; a changed method drops keys not given again), DELETE `.../oauth-clients/:id`.
+GET/PATCH `.../oauth-clients/:id` (`{hosted_login,redirect_uris,post_logout_redirect_uris,grant_types,access_token_format,backchannel_logout_uri,backchannel_logout_session_required,initiate_login_uri,device_ui,device_verification_uri,token_endpoint_auth_method,token_endpoint_auth_signing_alg,jwks,jwks_uri}`, any of them; a changed method drops keys not given again), DELETE `.../oauth-clients/:id`.
 Create also takes the four authentication fields (confidential clients only; public clients are always `none`).
 Create also takes optional `grant_types` (default `["authorization_code","refresh_token"]`;
 any of those two, `urn:ietf:params:oauth:grant-type:device_code` and
 `urn:ietf:params:oauth:grant-type:token-exchange` (confidential clients only), no duplicates;
-`refresh_token` alone is refused; the device grant needs `hosted_login`, and
-`hosted_login` cannot be turned off while it is on; `redirect_uris` are required
+`refresh_token` alone is refused; the device grant needs `hosted_login` or
+`device_ui` `custom`, and neither can be turned off while the grant is on
+and the other is not set; `redirect_uris` are required
 only with `authorization_code`).
 Create also takes optional `access_token_format`: `jwt` (default) or `opaque`.
 Opaque access tokens (`ory_at_…`) are resolved only by `/oauth/introspect` (any
@@ -272,3 +274,17 @@ Branding: GET/PUT `.../login-settings` `{display_name,logo_url,accent_color,them
 Source: `internal/iam/oauth/adapters/oauthhttp/handler.go`,
 `oauthhttp/device.go`, `oauthhttp/exchange.go`, `oauthsvc/exchange.go`, `oauthpg/exchange.go`, `oauthsvc/service.go`, `oauthsvc/backchannel.go`, `oauthsvc/device.go`, `migrations/001_initial.up.sql`, `internal/config/constants.go`. Follow the
 [integration guide](../../guides/applications/oauth-oidc.md) for the interaction sequence.
+
+Create and update also take `device_ui` (`hosted`, the default, or `custom`) and
+`device_verification_uri` (HTTPS, or http on loopback, no credentials or
+fragment, ≤ 2048 characters; its query is kept; `""` clears it). `custom` needs
+a `device_verification_uri`: `/oauth/device_authorization` then answers it as
+`verification_uri` and with `?user_code=` as `verification_uri_complete`, and
+users approve on that page through the identity API
+([guide](../../guides/applications/custom-sign-in-ui.md#custom-device-approval-page)).
+A client with `custom` needs no `hosted_login`. The mode is read from the
+client when the user acts, so a switch applies to pending codes at once:
+codes of a `hosted` client cannot be approved through the custom API (403
+`DEVICE_UI_HOSTED`, `details.hosted_url`) and codes of a `custom` client are not
+found on the hosted page. Devices already showing the old URL send their
+users there, so switch while no device waits.

@@ -172,7 +172,9 @@ and send no notification.
 
 TVs, CLIs and IoT devices that cannot open a browser or type a password use
 the [RFC 8628](https://www.rfc-editor.org/rfc/rfc8628) device flow. The client
-needs `hosted_login` (the user approves on IAMKit's hosted pages) and the grant
+needs `hosted_login` (the user approves on IAMKit's hosted pages) — or
+[its own approval page](custom-sign-in-ui.md#custom-device-approval-page)
+(`device_ui: custom`) — and the grant
 `urn:ietf:params:oauth:grant-type:device_code` in its `grant_types` — console:
 client page → **Grant types → Device authorization**; CLI:
 `iam oauth-clients create --app … --resource … --public --hosted-login
@@ -182,8 +184,10 @@ client page → **Grant types → Device authorization**; CLI:
 1. The device POSTs `client_id` (and its secret or assertion, if confidential)
    and optional `scope` to `/oauth/device_authorization`. It gets
    `device_code`, `user_code` (`BCDF-GHJK` style, 8 consonants),
-   `verification_uri` (`<issuer>/hosted/device`),
-   `verification_uri_complete`, `expires_in` (600) and `interval` (5).
+   `verification_uri` (`<issuer>/hosted/device`, or the client's own
+   `device_verification_uri` with `device_ui: custom`),
+   `verification_uri_complete` (the same with `?user_code=`), `expires_in`
+   (600) and `interval` (5).
 2. It shows the user code and URL (or a QR code of the complete URL).
 3. The user opens the URL on a phone or computer, enters the code, sees which
    application asks, and signs in through the ordinary hosted journey

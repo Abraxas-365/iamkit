@@ -171,6 +171,8 @@ OAuth clients (`…/oauth-clients`, see [OAuth and OIDC](oauth-oidc.md)) take
 loopback; `""` = off) that SAML [IdP-initiated logins](../../guides/enterprise/saml.md#idp-initiated-login)
 are redirected to; SAML connections name the client in
 `options.idp_initiated_client_id`.
+They also take `device_ui` (`hosted` | `custom`) and `device_verification_uri`:
+where users approve [device codes](../../guides/applications/custom-sign-in-ui.md#custom-device-approval-page).
 
 Administrative inventories include `GET /sessions` (optional `user_id`, `organization_id` and `application_id` filters, combinable; newest first, each with
 `authenticated_at`), `DELETE /sessions/:id` and
