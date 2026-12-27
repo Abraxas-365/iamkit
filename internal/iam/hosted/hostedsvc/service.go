@@ -36,6 +36,7 @@ type Service struct {
 	features       hosted.Features
 	captcha        hosted.Captcha
 	describer      hosted.PermissionDescriber
+	devices        oauth.DeviceApprovals
 	risk           hosted.Risk
 	// issuer is IAMKit's public URL (the hosted consent page's base).
 	issuer string
@@ -72,6 +73,10 @@ func (s *Service) SetCaptcha(captcha hosted.Captcha) { s.captcha = captcha }
 // SetDescriber words consent scopes with permission descriptions (without
 // it the pages show the permission names).
 func (s *Service) SetDescriber(d hosted.PermissionDescriber) { s.describer = d }
+
+// SetDevices serves custom device approval pages (without it the lookup
+// refuses: no client of the server approves devices on its own page).
+func (s *Service) SetDevices(d oauth.DeviceApprovals) { s.devices = d }
 
 // words describes the permission scopes of an authorization of resource for
 // a reader preferring locales. A failure only logs: the page then shows the
@@ -167,6 +172,11 @@ func (s *Service) pendingHosted(ctx context.Context, r hosted.Request) (oauth.Pe
 	if !p.Client.HostedLogin {
 		return oauth.Pending{}, errx.Forbidden("client does not use hosted login")
 	}
+	// A device a client's own page approves is not signed in on the hosted
+	// pages: its ticket is the custom page's.
+	if p.Ticket.Device != nil && p.Client.CustomDeviceUI() {
+		return oauth.Pending{}, errx.Forbidden("this device is approved on the client's own page")
+	}
 	return p, nil
 }
 
@@ -218,9 +228,26 @@ func (s *Service) Authorization(ctx context.Context, r hosted.Request, acceptLan
 		return hosted.Authorization{}, err
 	}
 	client := p.Client
-	if client.HostedLogin || client.ID.IsZero() {
+	// The ticket of a device a client's own page approves is described
+	// whether or not the client also has hosted login.
+	var device *oauth.DeviceRequest
+	if p.Ticket.Device != nil && client.CustomDeviceUI() && s.devices != nil {
+		request, err := s.devices.TicketDevice(ctx, r.Ticket, r.Binding)
+		if err != nil {
+			return hosted.Authorization{}, err
+		}
+		device = &request
+	}
+	if (client.HostedLogin && device == nil) || client.ID.IsZero() {
 		return hosted.Authorization{}, errx.Forbidden("client uses hosted login")
 	}
+	return s.describe(ctx, r, p, device, acceptLanguage)
+}
+
+// describe is the sign-in description of a pending authorization (or, with
+// device, of the device authorization its ticket approves).
+func (s *Service) describe(ctx context.Context, r hosted.Request, p oauth.Pending, device *oauth.DeviceRequest, acceptLanguage string) (hosted.Authorization, error) {
+	client := p.Client
 	form, _ := url.ParseQuery(p.Form)
 	hint := oauth.FormOrganization(p.Form)
 	settings, err := s.Branded(ctx, client.Environment, client.ID, hint)
@@ -243,6 +270,12 @@ func (s *Service) Authorization(ctx context.Context, r hosted.Request, acceptLan
 		Audience: client.Audience, Scopes: strings.Fields(form.Get("scope")), LoginHint: form.Get("login_hint"),
 		Locale: settings.Negotiate(settings.Preferred(form.Get("ui_locales")), acceptLanguage), Languages: languages, Branding: hosted.BrandingOf(settings),
 		Methods: hosted.MethodsOf(options), Connections: options.Offered(connections), Texts: i18n.Texts{}}
+	if device != nil {
+		out.Scopes = device.Scopes
+		words := s.words(ctx, client.Environment, client.Resource, []string{acceptLanguage}, device.Scopes)
+		out.Device = &hosted.DeviceInfo{Application: device.Application, Client: device.Shown, Scopes: oauth.NewScopeInfos(device.Scopes, words),
+			ExpiresAt: device.Expires, ExpiresIn: max(0, int(device.Expires.Sub(s.now())/time.Second))}
+	}
 	if out.Scopes == nil {
 		out.Scopes = []string{}
 	}

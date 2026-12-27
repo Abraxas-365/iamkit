@@ -455,6 +455,12 @@ func (s *Server) App() *fiber.App {
 	auth.Post("/discover", s.limit(limiter.Config{Max: 30, LimitReached: func(c *fiber.Ctx) error { return fiber.ErrTooManyRequests }}), s.Federation.Discover)
 	if s.Hosted != nil {
 		auth.Get("/authorize/:ticket", s.limit(limiter.Config{Max: 60, LimitReached: func(c *fiber.Ctx) error { return fiber.ErrTooManyRequests }}), s.Hosted.Authorization)
+		// A custom device approval page (device_ui custom). User codes are
+		// short, so guessing them is throttled like the hosted page's
+		// POST /hosted/device (10 a minute per address); the lookup is the
+		// guessing surface, the deny needs a ticket.
+		auth.Post("/device/lookup", s.limit(limiter.Config{Max: 10, Expiration: time.Minute, LimitReached: func(c *fiber.Ctx) error { return fiber.ErrTooManyRequests }}), s.Hosted.DeviceLookup)
+		auth.Post("/device/deny", s.limit(limiter.Config{Max: 10, Expiration: time.Minute, LimitReached: func(c *fiber.Ctx) error { return fiber.ErrTooManyRequests }}), s.Hosted.DeviceDeny)
 	}
 	if s.OAuth != nil {
 		// A custom sign-in UI's consent decision (consent_ui custom).

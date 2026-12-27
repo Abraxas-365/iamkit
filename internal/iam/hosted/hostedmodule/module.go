@@ -8,6 +8,7 @@ import (
 	"github.com/Abraxas-365/iamkit/internal/iam/hosted/adapters/hostedhttp"
 	"github.com/Abraxas-365/iamkit/internal/iam/hosted/adapters/hostedpg"
 	"github.com/Abraxas-365/iamkit/internal/iam/hosted/hostedsvc"
+	"github.com/Abraxas-365/iamkit/internal/iam/oauth"
 	"github.com/gofiber/fiber/v2"
 	"github.com/jmoiron/sqlx"
 )
@@ -36,6 +37,8 @@ type Deps struct {
 	// Describer words consent scopes with the resources' permission
 	// descriptions (nil: permission names).
 	Describer hosted.PermissionDescriber
+	// Devices serves custom device approval pages (nil: none).
+	Devices oauth.DeviceApprovals
 	// Risk applies restrictions, detections and challenges (nil: none).
 	Risk hosted.Risk
 	// Issuer is IAMKit's public URL: custom UIs are told the absolute
@@ -76,6 +79,9 @@ func New(deps Deps) Module {
 	}
 	if deps.Describer != nil {
 		service.SetDescriber(deps.Describer)
+	}
+	if deps.Devices != nil {
+		service.SetDevices(deps.Devices)
 	}
 	if deps.Risk != nil {
 		service.SetRisk(deps.Risk)

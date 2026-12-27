@@ -1,6 +1,8 @@
 package hosted
 
 import (
+	"time"
+
 	"github.com/Abraxas-365/iamkit/internal/i18n"
 	"github.com/Abraxas-365/iamkit/internal/iam/authentication"
 	"github.com/Abraxas-365/iamkit/internal/iam/federation"
@@ -53,6 +55,45 @@ type Authorization struct {
 	// otherwise it sends the browser to IAMKit's consent page.
 	ConsentRequired bool         `json:"consent_required"`
 	Consent         *ConsentInfo `json:"consent,omitempty"`
+	// Device is set when the ticket approves a device authorization (RFC
+	// 8628) for a client with device_ui custom: the page shows what the
+	// code asks, signs the user in and completes the ticket at
+	// POST /oauth/authorize/complete, or denies it at
+	// POST /identity/v1/device/deny.
+	Device *DeviceInfo `json:"device,omitempty"`
+}
+
+// DeviceInfo is what a custom device approval page shows about the device
+// authorization a ticket approves. The device code never appears here.
+type DeviceInfo struct {
+	// UserCode is the code the user typed, formatted for display.
+	UserCode string `json:"user_code"`
+	// Application is the application's name; Client the client's identity
+	// as a consent page shows it (logo, verified name).
+	Application string                `json:"application_name"`
+	Client      oauth.ConnectedClient `json:"client"`
+	// Scopes are the scopes the device asked for (the OpenID ones), named
+	// as consent pages name them.
+	Scopes    []oauth.ScopeInfo `json:"scopes"`
+	ExpiresAt time.Time         `json:"expires_at"`
+	ExpiresIn int               `json:"expires_in"`
+}
+
+// DeviceLookupResult is the answer of POST /identity/v1/device/lookup: a
+// ticket (under the browser binding cookie set with the answer) and the
+// authorization to sign in to, like GET /identity/v1/authorize/:ticket.
+type DeviceLookupResult struct {
+	Ticket string `json:"authorization_ticket"`
+	Authorization
+}
+
+// DeviceLookup is a custom approval page's lookup of a typed user code.
+type DeviceLookup struct {
+	UserCode string
+	// CaptchaToken answers the environment's CAPTCHA for custom UIs, asked
+	// once the code names a live device authorization.
+	CaptchaToken   string
+	AcceptLanguage string
 }
 
 // ConsentInfo is what a consent page asks (oauth.ConsentPrompt, without

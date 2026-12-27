@@ -97,6 +97,16 @@ type Flow interface {
 	// acceptLanguage is the browser's, to pick the language like the
 	// hosted pages do.
 	Authorization(ctx context.Context, r Request, acceptLanguage string) (Authorization, error)
+	// DeviceLookup opens the ticket a custom device approval page signs in
+	// on for the typed user code and describes it (the answer's Ticket and
+	// the returned browser binding): oauth.ErrDeviceCodeInvalid for a code
+	// that is unknown, expired or decided, oauth.ErrDeviceUIHosted (with
+	// the hosted page's URL) for a client approved on the hosted page,
+	// risk.ErrCaptchaRequired while the environment's CAPTCHA is unsolved.
+	DeviceLookup(ctx context.Context, lookup DeviceLookup) (DeviceLookupResult, string, error)
+	// DeviceDeny refuses the device authorization of a ticket (under its
+	// browser binding) and spends the ticket.
+	DeviceDeny(ctx context.Context, r Request) error
 	// ConsentPage is the hosted consent page of an authorization waiting
 	// for consent (any client: a custom UI that does not ask for consent
 	// falls back to it).
@@ -219,6 +229,8 @@ type Devices interface {
 	// StartDevice returns the authorization ticket and its browser binding.
 	StartDevice(ctx context.Context, userCode string) (string, string, error)
 	DenyDevice(ctx context.Context, userCode string) error
+	// The custom approval page's side (device_ui custom).
+	oauth.DeviceApprovals
 }
 
 // Invitations is the invitation use cases the hosted accept page uses.
