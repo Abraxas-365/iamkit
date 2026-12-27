@@ -4,11 +4,17 @@ Users carry two JSON objects besides their built-in fields:
 
 | Object | Who writes it | Checked against | Reaches tokens |
 | --- | --- | --- | --- |
-| `metadata` | Operators and API clients | Size limits only | No (organization metadata: yes, see below) |
+| `metadata` | Operators and API clients | Size limits only | Never |
 | `profile` | Operators, API clients and — for annotated attributes — the user | The environment's user schema, when one is saved | Annotated attributes, with the `profile` scope |
 
-Organizations have `metadata` too, with the same limits; it is included in
-tokens for that organization.
+Organizations have `metadata` too, with the same limits; it never reaches
+tokens either. To put such a value in a token, add it with an
+[action](../platform/actions.md).
+
+Neither object decides access: use [roles](../authorization/index.md) for
+that. In particular, never authorize on an attribute marked
+`x-iamkit-self: write`, in a token or not: users set it to whatever the schema
+allows.
 
 ## Metadata
 
@@ -73,6 +79,19 @@ Operators change attributes with `PATCH /users/:id/profile`, a
 checked against the schema and the answer is the full profile. Changes are
 audited `user.profile_updated`.
 
+`POST /users` and each row of `POST /users/import` take a `profile` too, so a
+user and their attributes are created together:
+
+```sh
+curl "$BASE/environments/$ENV/users" -d '{"name":"Ada","email":"ada@example.com",
+  "profile":{"department":"engineering","employee_no":1815}}'
+```
+
+A `profile` that is sent must match the whole schema (400 otherwise, and no
+user is created). Without one the user is created with an empty profile, even
+when the schema has `required` attributes: sign-up, single sign-on, SCIM and
+invitations create users that way. Organization administrators cannot set it.
+
 ## Self-service
 
 A signed-in user reads and edits their own annotated attributes with an
@@ -80,14 +99,34 @@ application token (not a machine or impersonated one):
 
 ```sh
 curl "$BASE/identity/v1/me/profile?environment_id=$ENV&audience=$AUD" -H "Authorization: Bearer $TOKEN"
-# {"profile":{"department":"sales","nickname":"Al"}}
+# {"profile":{"department":"sales","nickname":"Al"},"missing":[]}
 curl -X PATCH "$BASE/identity/v1/me/profile" -H "Authorization: Bearer $TOKEN" \
   -d '{"environment_id":"'$ENV'","audience":"'$AUD'","profile":{"nickname":"Ally"}}'
 ```
 
-The PATCH may only name `x-iamkit-self: write` attributes (others are 403);
-the merged profile must still satisfy the whole schema. Without a schema the
-self-service profile is empty and every change is refused.
+The PATCH may only name `x-iamkit-self: write` attributes (others are 403)
+and the merged profile must satisfy the schema, with one exception: `required`
+attributes that are unset and that the user cannot write do not block them,
+since only an operator can fill those in. Without a schema the self-service
+profile is empty and every change is refused.
+
+### Complete a profile after sign-in
+
+`missing` lists the `required` attributes the user may write and has not set.
+To ask for them once, read the profile after sign-in, show a form when
+`missing` is not empty, and send all of them in one PATCH (a PATCH that leaves
+one unset is 400):
+
+```ts
+const missing = await account.missingProperties();        // @iamkit/js
+if (missing.length > 0) {
+  await account.updateProperties(await askFor(missing));  // your form
+}
+```
+
+In Go, `authclient` has `ProfileCompletion` (the profile and `missing`) and
+`UpdateProfileAttributes`. IAMKit does not hold the sign-in back: the
+application decides whether to let the user continue.
 
 ## Avatars
 

@@ -2672,7 +2672,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Import creates up to 100 users in one call, each row on its own: password_hash keeps a password from another system, email_verified and metadata are stored as sent. */
+        /** Import creates up to 100 users in one call, each row on its own: password_hash keeps a password from another system, email_verified and metadata are stored as sent, profile is checked against the u... */
         post: operations["postApiEnvironmentsbyEnvironmentUsersImport"];
         delete?: never;
         options?: never;
@@ -3955,7 +3955,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** OwnProfile answers the x-iamkit-self properties of the caller's profile. */
+        /** OwnProfile answers the x-iamkit-self properties of the caller's profile and, in missing, the required ones the caller still has to fill in. */
         get: operations["getIdentityMeProfile"];
         put?: never;
         post?: never;
@@ -7047,7 +7047,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Import creates up to 100 users in one call, each row on its own: password_hash keeps a password from another system, email_verified and metadata are stored as sent. */
+        /** Import creates up to 100 users in one call, each row on its own: password_hash keeps a password from another system, email_verified and metadata are stored as sent, profile is checked against the u... */
         post: operations["postManagementEnvironmentsbyEnvironmentUsersImport"];
         delete?: never;
         options?: never;
@@ -9871,6 +9871,12 @@ export interface components {
             mfa_required?: boolean | null;
             name?: string | null;
         };
+        OwnProfile: {
+            missing: string[] | null;
+            profile: {
+                [key: string]: unknown | null;
+            } | null;
+        };
         Owner: {
             type: string;
             /** @description UUID (empty when unset) */
@@ -11268,6 +11274,7 @@ export interface components {
             otp_enabled?: boolean;
             password?: string;
             password_hash?: string;
+            profile?: unknown | null;
             username?: string;
         };
         UserInfo: {
@@ -27077,11 +27084,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        profile: {
-                            [key: string]: unknown | null;
-                        } | null;
-                    };
+                    "application/json": components["schemas"]["OwnProfile"];
                 };
             };
             /** @description Client error */
@@ -27129,11 +27132,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        profile: {
-                            [key: string]: unknown | null;
-                        } | null;
-                    };
+                    "application/json": components["schemas"]["OwnProfile"];
                 };
             };
             /** @description Client error */

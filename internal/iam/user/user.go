@@ -151,6 +151,11 @@ type Create struct {
 	// Metadata is the user's metadata object, stored at creation (see
 	// identity.ValidateMetadata); null or absent leaves it empty.
 	Metadata json.RawMessage `json:"metadata"`
+	// Profile is the user's profile, checked against the environment's
+	// schema (when one is saved) and stored at creation. Null or absent
+	// creates the user with an empty, unchecked profile, even when the
+	// schema has required properties. Operator routes only.
+	Profile json.RawMessage `json:"profile"`
 }
 
 // MaxPasswordHash is the longest accepted Create.PasswordHash.
@@ -190,6 +195,11 @@ func (c Create) Validate() error {
 			return err
 		}
 	}
+	if !c.NoProfile() {
+		if _, err := MergeProfile(nil, c.Profile, nil); err != nil {
+			return err
+		}
+	}
 	// The environment's password policy sets the minimum (service); 72
 	// bytes is bcrypt's limit.
 	if len(c.Password) > config.PasswordMaxLength {
@@ -214,8 +224,14 @@ func (c Create) Validate() error {
 
 // NoMetadata reports whether the create carries no metadata (absent, empty
 // or JSON null).
-func (c Create) NoMetadata() bool {
-	trimmed := strings.TrimSpace(string(c.Metadata))
+func (c Create) NoMetadata() bool { return noJSON(c.Metadata) }
+
+// NoProfile reports whether the create carries no profile (absent, empty or
+// JSON null); {} is a profile.
+func (c Create) NoProfile() bool { return noJSON(c.Profile) }
+
+func noJSON(raw json.RawMessage) bool {
+	trimmed := strings.TrimSpace(string(raw))
 	return trimmed == "" || trimmed == "null"
 }
 

@@ -142,7 +142,8 @@ func (h *Handler) self(c *fiber.Ctx, environment identity.EnvironmentID, audienc
 	return token, nil
 }
 
-// OwnProfile answers the x-iamkit-self properties of the caller's profile.
+// OwnProfile answers the x-iamkit-self properties of the caller's profile
+// and, in missing, the required ones the caller still has to fill in.
 func (h *Handler) OwnProfile(c *fiber.Ctx) error {
 	environment, _ := identity.ParseEnvironmentID(c.Query("environment_id"))
 	token, err := h.self(c, environment, c.Query("audience"))
@@ -154,11 +155,12 @@ func (h *Handler) OwnProfile(c *fiber.Ctx) error {
 		return err
 	}
 	c.Set("Cache-Control", "no-store")
-	return c.JSON(fiber.Map{"profile": profile})
+	return c.JSON(profile)
 }
 
 // UpdateOwnProfile changes x-iamkit-self: write properties; the body is
-// {"environment_id","audience","profile":{...}}.
+// {"environment_id","audience","profile":{...}}. The result must match the
+// user schema, except for unset required properties the caller cannot write.
 func (h *Handler) UpdateOwnProfile(c *fiber.Ctx) error {
 	var input struct {
 		Environment identity.EnvironmentID `json:"environment_id"`
@@ -180,5 +182,5 @@ func (h *Handler) UpdateOwnProfile(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return c.JSON(fiber.Map{"profile": profile})
+	return c.JSON(profile)
 }

@@ -65,6 +65,12 @@ describe("createAccount", () => {
     expect(calls[2]).toMatchObject({ method: "GET", path: "/identity/v1/me/profile", query: scope });
   });
 
+  it("lists the required properties the user still has to fill in", async () => {
+    const { account, calls } = setup(() => ({ body: { profile: {}, missing: ["language"] } }));
+    expect(await account.missingProperties()).toEqual(["language"]);
+    expect(calls[0]).toMatchObject({ method: "GET", path: "/identity/v1/me/profile", query: scope });
+  });
+
   it("manages the phone", async () => {
     const { account, calls } = setup((call) => (call.path.endsWith("/phone") && call.method === "POST" ? { status: 202, body: { destination: "+51 ***", expires_at: "x" } } : { status: 204 }));
     expect((await account.phone.start("+51999999999")).destination).toBe("+51 ***");

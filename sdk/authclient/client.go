@@ -774,9 +774,28 @@ func (c *Client) ProfileAttributes(ctx context.Context, token, environment, audi
 	return out.Profile, err
 }
 
+// ProfileCompletion is the user's own profile and what it still lacks.
+type ProfileCompletion struct {
+	// Profile holds the x-iamkit-self attributes that are set.
+	Profile map[string]any `json:"profile"`
+	// Missing names the attributes the user schema requires, the user may
+	// write and has not set yet: what an onboarding form asks for.
+	Missing []string `json:"missing"`
+}
+
+// ProfileCompletion returns the user's own profile attributes together with
+// the required ones they still have to fill in.
+func (c *Client) ProfileCompletion(ctx context.Context, token, environment, audience string) (ProfileCompletion, error) {
+	var out ProfileCompletion
+	q := "?environment_id=" + url.QueryEscape(environment) + "&audience=" + url.QueryEscape(audience)
+	err := c.requestMethod(ctx, "GET", "/me/profile"+q, token, nil, &out)
+	return out, err
+}
+
 // UpdateProfileAttributes merges attributes into the user's profile; only
 // x-iamkit-self write properties may change, and the result must satisfy
-// the user schema. It returns the self-visible profile.
+// the user schema (required properties only an operator can set may stay
+// unset). It returns the self-visible profile.
 func (c *Client) UpdateProfileAttributes(ctx context.Context, token, environment, audience string, attributes map[string]any) (map[string]any, error) {
 	var out struct {
 		Profile map[string]any `json:"profile"`

@@ -10,7 +10,7 @@ Lists of users, organizations and members use the
 
 | Method/path | Input | Success |
 | --- | --- | --- |
-| `POST /users` | `name`, `email`; optional `password` or `password_hash` (exclusive), `email_verified`, `metadata`, `otp_enabled`, `avatar_url`, `username`, `external_id`, `home_organization_id` (also adds the membership). `kind: "machine"` creates a [machine user](../../guides/machines/machine-users.md): `name` and optional `avatar_url`/`external_id`/`home_organization_id` only | 201 `{id}`; 409 `email is taken`, `username is taken` or `external_id is taken` |
+| `POST /users` | `name`, `email`; optional `password` or `password_hash` (exclusive), `email_verified`, `metadata`, `profile` (must match the [user schema](../../guides/organizations/user-profiles.md#profile-attributes-and-the-user-schema), else 400; omitted = empty), `otp_enabled`, `avatar_url`, `username`, `external_id`, `home_organization_id` (also adds the membership). `kind: "machine"` creates a [machine user](../../guides/machines/machine-users.md): `name` and optional `avatar_url`/`external_id`/`home_organization_id` only | 201 `{id}`; 409 `email is taken`, `username is taken` or `external_id is taken` |
 | `POST /users/import` | `{"users":[…]}`, 1–100 rows of the `POST /users` input; at most 64 KiB per request | 200 `{results:[{index,id}\|{index,error:{code,message}}],created,failed}`; rows are independent ([importing users](../../guides/migration/importing-users.md#import-api)) |
 | `GET /users` | List parameters (`search` matches name, email and username); optional `state`, `home_organization_id`, `kind` (`human`\|`machine`), `external_id` (exact match) | 200 page of users (each with `kind`) |
 | `GET /users/:id` | User ID | 200 user |

@@ -182,6 +182,9 @@ type CreateUser struct {
 	EmailVerified bool `json:"email_verified,omitempty"`
 	// Metadata is stored with the user (at most 64 keys).
 	Metadata map[string]any `json:"metadata,omitempty"`
+	// Profile is checked against the environment's user schema. Empty
+	// creates the user with an empty, unchecked profile.
+	Profile map[string]any `json:"profile,omitempty"`
 	// Kind is "human" (default) or "machine".
 	Kind string `json:"kind,omitempty"`
 }

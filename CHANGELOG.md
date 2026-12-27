@@ -4,6 +4,33 @@ Changes that can affect existing deployments, newest first. Each entry lists
 its **incompatible changes** first: what behaved differently before, and what
 to do about it.
 
+## Unreleased — Profiles at creation and profile completion
+
+### Incompatible changes
+
+- **`profile` on user create and import is no longer ignored.** `POST /users`
+  and `POST /users/import` store it and check it against the environment's user
+  schema: a profile that does not match is 400 (a failed row on import).
+  Requests without `profile` behave as before.
+- **A user's own profile change is not blocked by what only an operator can
+  fill in.** `PATCH /identity/v1/me/profile` answered 400 while a `required`
+  attribute the user cannot write was unset; it now accepts the change. The
+  rest of the schema applies as before.
+
+### Added
+
+- `GET` and `PATCH /identity/v1/me/profile` answer `missing`: the `required`
+  attributes the user may write and has not set, for an onboarding form.
+  `missingProperties()` in `@iamkit/js`, `ProfileCompletion` in the Go
+  `authclient`.
+- `profile` on user creation in the Go `iamclient`, Python `users.create` and
+  `iam users import`.
+
+### Fixed
+
+- The user profiles guide said organization metadata is included in tokens. It
+  never was; use an action to add such a value.
+
 ## Unreleased — Custom device approval page
 
 ### Incompatible changes

@@ -68,9 +68,10 @@ func (h *Handler) RegisterSchema(r fiber.Router) {
 	r.Delete("/user-schema", h.DeleteSchema)
 }
 
-// Create creates a user. Operators may also send password_hash (an existing
-// hash to keep, exclusive with password, no password policy), email_verified
-// and metadata, for migrations; on /api/v1 password_hash and email_verified
+// Create creates a user. Operators may also send metadata, profile (checked
+// against the user schema; without it the user starts with an empty profile)
+// and, for migrations, password_hash (an existing hash to keep, exclusive
+// with password, no password policy) and email_verified; on /api/v1 those two
 // also need iam:users:import.
 func (h *Handler) Create(c *fiber.Ctx) error {
 	var input user.Create
@@ -91,9 +92,10 @@ func (h *Handler) Create(c *fiber.Ctx) error {
 
 // Import creates up to 100 users in one call, each row on its own:
 // password_hash keeps a password from another system, email_verified and
-// metadata are stored as sent. Answers 200 with a result per row (id or
-// error) even when some rows fail; 400 for no rows, more than 100 rows or
-// a malformed body. On /api/v1 it also needs iam:users:import.
+// metadata are stored as sent, profile is checked against the user schema.
+// Answers 200 with a result per row (id or error) even when some rows fail;
+// 400 for no rows, more than 100 rows or a malformed body. On /api/v1 it
+// also needs iam:users:import.
 func (h *Handler) Import(c *fiber.Ctx) error {
 	if err := h.admitImport(c); err != nil {
 		return err

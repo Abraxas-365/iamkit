@@ -186,6 +186,85 @@ func TestUserMetadataAndProfiles(t *testing.T) {
 	e.Must("GET", self, token, nil, 200)
 }
 
+// TestUserProfileAtCreation covers profile on create and import, the missing
+// list of the self-service profile and required attributes only an operator
+// can set.
+func TestUserProfileAtCreation(t *testing.T) {
+	e := newEnv(t)
+	api := "/api/v1/environments/" + e.EnvID
+	profileOf := func(id string) map[string]any {
+		return e.Must("GET", e.Base+"/users/"+id, e.Owner, nil, 200).JSON["profile"].(map[string]any)
+	}
+	create := func(email string, profile any, status int) Response {
+		return e.Must("POST", e.Base+"/users", e.Owner, fiber.Map{"email": email, "name": "P", "profile": profile}, status)
+	}
+
+	// Without a schema any object is accepted; other JSON is not.
+	free := create("free@example.com", fiber.Map{"any": 1}, 201).JSON["id"].(string)
+	if profileOf(free)["any"] != float64(1) {
+		t.Fatalf("profile = %v", profileOf(free))
+	}
+	create("list@example.com", []int{1}, 400)
+
+	e.Must("PUT", e.Base+"/user-schema", e.Owner, fiber.Map{"schema": fiber.Map{
+		"type": "object", "additionalProperties": false, "required": []string{"employee_no", "language"},
+		"properties": fiber.Map{
+			"employee_no": fiber.Map{"type": "integer"},
+			"language":    fiber.Map{"type": "string", "enum": []string{"en", "es"}, "x-iamkit-self": "write"},
+			"nickname":    fiber.Map{"type": "string", "x-iamkit-self": "write"},
+		}}}, 200)
+
+	// A profile that is sent must match the whole schema.
+	full := create("full@example.com", fiber.Map{"employee_no": 7, "language": "es"}, 201).JSON["id"].(string)
+	if got := profileOf(full); got["employee_no"] != float64(7) || got["language"] != "es" {
+		t.Fatalf("profile = %v", got)
+	}
+	if res := create("partial@example.com", fiber.Map{"language": "es"}, 400); !strings.Contains(res.Body, "employee_no") {
+		t.Fatalf("error does not name the attribute: %s", res.Body)
+	}
+	create("wrong@example.com", fiber.Map{"employee_no": 7, "language": "xx"}, 400)
+	create("empty@example.com", fiber.Map{}, 400)
+
+	// Without one the user is created with an empty profile.
+	if got := profileOf(create("null@example.com", nil, 201).JSON["id"].(string)); len(got) != 0 {
+		t.Fatalf("profile = %v", got)
+	}
+	e.Must("POST", api+"/users", e.scopedToken("iam:users:write"), fiber.Map{"email": "api@example.com", "name": "P", "profile": fiber.Map{"employee_no": 8, "language": "en"}}, 201)
+
+	// Import checks each row on its own.
+	result := e.Must("POST", e.Base+"/users/import", e.Owner, fiber.Map{"users": []fiber.Map{
+		{"email": "row1@example.com", "name": "R", "profile": fiber.Map{"employee_no": 1, "language": "en"}},
+		{"email": "row2@example.com", "name": "R", "profile": fiber.Map{"employee_no": "one", "language": "en"}},
+	}}, 200).JSON
+	if result["created"] != float64(1) || result["failed"] != float64(1) {
+		t.Fatalf("import = %v", result)
+	}
+
+	// Alice has no profile: she is asked for language only, and can save
+	// although employee_no is unset.
+	token := e.Login(e.AliceEmail)
+	self := "/identity/v1/me/profile?environment_id=" + e.EnvID + "&audience=" + e.Audience
+	patch := func(profile fiber.Map, status int) Response {
+		return e.Must("PATCH", "/identity/v1/me/profile", token, fiber.Map{"environment_id": e.EnvID, "audience": e.Audience, "profile": profile}, status)
+	}
+	if missing := e.Must("GET", self, token, nil, 200).JSON["missing"].([]any); len(missing) != 1 || missing[0] != "language" {
+		t.Fatalf("missing = %v", missing)
+	}
+	patch(fiber.Map{"nickname": "Al"}, 400)
+	patch(fiber.Map{"language": "xx"}, 400)
+	patch(fiber.Map{"employee_no": 1}, 403)
+	if missing := patch(fiber.Map{"language": "es"}, 200).JSON["missing"].([]any); len(missing) != 0 {
+		t.Fatalf("missing = %v", missing)
+	}
+	patch(fiber.Map{"nickname": "Al"}, 200)
+	patch(fiber.Map{"language": nil}, 400)
+
+	// Operators still complete the whole profile.
+	e.Must("PATCH", e.Base+"/users/"+e.Alice+"/profile", e.Owner, fiber.Map{"language": "en"}, 400)
+	e.Must("PATCH", e.Base+"/users/"+e.Alice+"/profile", e.Owner, fiber.Map{"employee_no": 9}, 200)
+	patch(fiber.Map{"nickname": "Ally"}, 200)
+}
+
 // TestUserAvatars covers the avatar URL: operator create/update/clear with
 // https-only validation, /api/v1, self-service through /identity/v1/me, and
 // its place in user lists.

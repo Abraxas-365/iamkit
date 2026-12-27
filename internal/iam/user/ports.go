@@ -42,8 +42,9 @@ type Commands interface {
 	// user.profile_updated).
 	UpdateProfile(ctx context.Context, m Mutation, user identity.UserID, patch json.RawMessage) (json.RawMessage, error)
 	// UpdateOwnProfile is UpdateProfile limited to x-iamkit-self: write
-	// properties; it answers the user's self-visible profile.
-	UpdateOwnProfile(ctx context.Context, m Mutation, user identity.UserID, patch json.RawMessage) (map[string]json.RawMessage, error)
+	// properties and checked against SelfSchema; it answers the user's
+	// self-visible profile.
+	UpdateOwnProfile(ctx context.Context, m Mutation, user identity.UserID, patch json.RawMessage) (OwnProfile, error)
 	// SaveSchema replaces the environment's profile schema (audited
 	// user.schema_updated); existing profiles are counted, not rewritten.
 	SaveSchema(ctx context.Context, m Mutation, schema json.RawMessage) (SchemaSaved, error)
@@ -138,8 +139,9 @@ type Queries interface {
 	Metadata(ctx context.Context, environment identity.EnvironmentID, user identity.UserID, key string) (json.RawMessage, error)
 	// Schema returns the environment's profile schema (Version 0: none).
 	Schema(ctx context.Context, environment identity.EnvironmentID) (Schema, error)
-	// OwnProfile returns the x-iamkit-self properties of the user's profile.
-	OwnProfile(ctx context.Context, environment identity.EnvironmentID, user identity.UserID) (map[string]json.RawMessage, error)
+	// OwnProfile returns the x-iamkit-self properties of the user's profile
+	// and the required ones the user still has to fill in.
+	OwnProfile(ctx context.Context, environment identity.EnvironmentID, user identity.UserID) (OwnProfile, error)
 	// Claims returns the claims of the user keyed by claim name: for the
 	// profile scope picture (the avatar), preferred_username (when set) and
 	// the x-iamkit-claim properties of the profile; for the phone scope

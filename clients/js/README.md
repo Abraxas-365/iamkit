@@ -111,6 +111,7 @@ const tokens = await account.switchOrganization(refreshToken, otherOrganizationI
 |------|-------|
 | `me()` / `updateMe({name?, avatarUrl?})` | `GET`/`PATCH /identity/v1/me` |
 | `properties()` / `updateProperties(profile)` | `GET`/`PATCH /identity/v1/me/profile` (self-service profile properties) |
+| `missingProperties()` | `GET /identity/v1/me/profile` → `missing`: required properties the user still has to fill in |
 | `phone.start(phone)` / `phone.verify(phone, code)` / `phone.remove()` | `/identity/v1/me/phone[/verify]` |
 | `changePassword(current, next)` | `POST /identity/v1/me/password` → `{sessions_revoked}` |
 | `sessions.list({limit?, offset?})` / `sessions.revoke(id)` / `sessions.revokeOthers()` | `/identity/v1/me/sessions[/:id\|/revoke-others]` |

@@ -102,6 +102,15 @@ func (s *Service) create(ctx context.Context, environment identity.EnvironmentID
 			return identity.UserID{}, err
 		}
 	}
+	if !input.NoProfile() {
+		schema, err := s.repository.Schema(ctx, environment)
+		if err != nil {
+			return identity.UserID{}, err
+		}
+		if input.Profile, err = s.patchProfile(nil, input.Profile, schema, nil); err != nil {
+			return identity.UserID{}, err
+		}
+	}
 	if s.quota != nil {
 		if err := s.quota.Admit(ctx, environment, usage.LimitUsers); err != nil {
 			return identity.UserID{}, err
@@ -297,32 +306,29 @@ func (s *Service) UpdateProfile(ctx context.Context, m user.Mutation, id identit
 	})
 }
 
-func (s *Service) UpdateOwnProfile(ctx context.Context, m user.Mutation, id identity.UserID, patch json.RawMessage) (map[string]json.RawMessage, error) {
-	var visible []string
+func (s *Service) UpdateOwnProfile(ctx context.Context, m user.Mutation, id identity.UserID, patch json.RawMessage) (user.OwnProfile, error) {
+	var properties []user.Property
 	m.Action = user.ActionProfileUpdated
 	profile, err := s.repository.EditProfile(ctx, m, id, func(current json.RawMessage, schema user.Schema) (json.RawMessage, error) {
 		if schema.Version == 0 {
 			return nil, errx.Forbidden("the environment has no user schema")
 		}
-		properties, err := user.Properties(schema.Schema)
-		if err != nil {
+		var err error
+		if properties, err = user.Properties(schema.Schema); err != nil {
 			return nil, err
 		}
-		writable := []string{}
-		for _, p := range properties {
-			if p.Self != "" {
-				visible = append(visible, p.Name)
-			}
-			if p.Self == user.SelfWrite {
-				writable = append(writable, p.Name)
-			}
+		writable := user.WritableProperties(properties)
+		// A self change keeps every property the user may not write, so the
+		// stored profile tells which of those are unset.
+		if schema.Schema, err = user.SelfSchema(schema.Schema, current, writable); err != nil {
+			return nil, err
 		}
 		return s.patchProfile(current, patch, schema, writable)
 	})
 	if err != nil {
-		return nil, err
+		return user.OwnProfile{}, err
 	}
-	return user.PickProfile(profile, visible), nil
+	return user.SelfView(profile, properties), nil
 }
 
 func (s *Service) Schema(ctx context.Context, environment identity.EnvironmentID) (user.Schema, error) {
@@ -376,18 +382,12 @@ func (s *Service) annotated(ctx context.Context, environment identity.Environmen
 	return profile, properties, err
 }
 
-func (s *Service) OwnProfile(ctx context.Context, environment identity.EnvironmentID, id identity.UserID) (map[string]json.RawMessage, error) {
+func (s *Service) OwnProfile(ctx context.Context, environment identity.EnvironmentID, id identity.UserID) (user.OwnProfile, error) {
 	profile, properties, err := s.annotated(ctx, environment, id)
 	if err != nil {
-		return nil, err
+		return user.OwnProfile{}, err
 	}
-	keys := []string{}
-	for _, p := range properties {
-		if p.Self != "" {
-			keys = append(keys, p.Name)
-		}
-	}
-	return user.PickProfile(profile, keys), nil
+	return user.SelfView(profile, properties), nil
 }
 
 func (s *Service) Claims(ctx context.Context, environment identity.EnvironmentID, id identity.UserID, scopes []string) (map[string]json.RawMessage, error) {

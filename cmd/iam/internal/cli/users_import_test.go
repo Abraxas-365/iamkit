@@ -39,6 +39,7 @@ func TestConvertIAMKit(t *testing.T) {
 		{"jsonl numbers lines", "{\"email\":\"a@x.io\",\"name\":\"A\"}\n\n{\"email\":\"b@x.io\",\"name\":\"B\"}\n", 2, map[int]string{1: "", 3: ""}, ""},
 		{"unknown field", `{"email":"a@x.io","name":"A","role":"admin"}`, 1, map[int]string{1: codeInvalid}, ""},
 		{"metadata not object", `{"email":"a@x.io","name":"A","metadata":"x"}`, 1, map[int]string{1: codeInvalid}, ""},
+		{"profile", `[{"email":"a@x.io","name":"A","profile":{"language":"es"}},{"email":"b@x.io","name":"B","profile":null},{"email":"c@x.io","name":"C","profile":"x"}]`, 3, map[int]string{1: "", 2: "", 3: codeInvalid}, ""},
 		{"broken line", "{\"email\":\"a@x.io\",\"name\":\"A\"}\n{nope\n", 2, map[int]string{1: "", 2: codeInvalid}, ""},
 		{"empty", "", 0, nil, "no users"},
 		{"broken array", `[{"email"`, 0, nil, "JSON array"},

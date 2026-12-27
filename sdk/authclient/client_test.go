@@ -370,6 +370,21 @@ func TestUpdateOwnProfile(t *testing.T) {
 	}
 }
 
+func TestProfileCompletion(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "GET" || r.URL.Path != "/identity/v1/me/profile" || r.URL.Query().Get("environment_id") != "env" || r.URL.Query().Get("audience") != "aud" {
+			t.Errorf("request = %s %s", r.Method, r.URL)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"profile":{"nickname":"Al"},"missing":["language"]}`))
+	}))
+	defer srv.Close()
+	out, err := New(srv.URL).ProfileCompletion(context.Background(), "tok", "env", "aud")
+	if err != nil || out.Profile["nickname"] != "Al" || len(out.Missing) != 1 || out.Missing[0] != "language" {
+		t.Fatalf("%v %v", out, err)
+	}
+}
+
 func TestPhoneVerification(t *testing.T) {
 	var calls []string
 	var bodies []map[string]any

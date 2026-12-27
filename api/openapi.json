@@ -6673,6 +6673,38 @@
         },
         "type": "object"
       },
+      "OwnProfile": {
+        "properties": {
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "profile": {
+            "additionalProperties": {
+              "anyOf": [
+                {},
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "missing",
+          "profile"
+        ],
+        "type": "object"
+      },
       "Owner": {
         "properties": {
           "type": {
@@ -12080,6 +12112,14 @@
           },
           "password_hash": {
             "type": "string"
+          },
+          "profile": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
           },
           "username": {
             "type": "string"
@@ -30776,7 +30816,7 @@
             "accessToken": []
           }
         ],
-        "summary": "Import creates up to 100 users in one call, each row on its own: password_hash keeps a password from another system, email_verified and metadata are stored as sent.",
+        "summary": "Import creates up to 100 users in one call, each row on its own: password_hash keeps a password from another system, email_verified and metadata are stored as sent, profile is checked against the u...",
         "tags": [
           "Scoped API"
         ]
@@ -37655,26 +37695,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "profile": {
-                      "additionalProperties": {
-                        "anyOf": [
-                          {},
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "type": [
-                        "object",
-                        "null"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "profile"
-                  ],
-                  "type": "object"
+                  "$ref": "#/components/schemas/OwnProfile"
                 }
               }
             },
@@ -37702,7 +37723,7 @@
             "description": "Server error"
           }
         },
-        "summary": "OwnProfile answers the x-iamkit-self properties of the caller's profile.",
+        "summary": "OwnProfile answers the x-iamkit-self properties of the caller's profile and, in missing, the required ones the caller still has to fill in.",
         "tags": [
           "Identity API"
         ]
@@ -37740,26 +37761,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "profile": {
-                      "additionalProperties": {
-                        "anyOf": [
-                          {},
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
-                      "type": [
-                        "object",
-                        "null"
-                      ]
-                    }
-                  },
-                  "required": [
-                    "profile"
-                  ],
-                  "type": "object"
+                  "$ref": "#/components/schemas/OwnProfile"
                 }
               }
             },
@@ -59800,7 +59802,7 @@
             "operatorSession": []
           }
         ],
-        "summary": "Import creates up to 100 users in one call, each row on its own: password_hash keeps a password from another system, email_verified and metadata are stored as sent.",
+        "summary": "Import creates up to 100 users in one call, each row on its own: password_hash keeps a password from another system, email_verified and metadata are stored as sent, profile is checked against the u...",
         "tags": [
           "Management API"
         ]

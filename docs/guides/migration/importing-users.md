@@ -123,6 +123,7 @@ accepts too:
 | `password_hash` | A hash in one of the [formats above](#password-hash-formats), stored as given (trimmed, at most 1024 characters). Exclusive with `password`; machine users cannot have one |
 | `email_verified` | The email is already verified. Default `false`; machine users cannot set it |
 | `metadata` | A JSON object, [limits as usual](../organizations/user-profiles.md#metadata) |
+| `profile` | A JSON object that must match the environment's [user schema](../organizations/user-profiles.md#profile-attributes-and-the-user-schema), when one is saved; a row that does not match fails. Without it the profile starts empty |
 
 The [password policy](../sign-in/password-policy.md) and the breached-password
 check do **not** apply to an imported hash: a hash cannot be inspected. Organization

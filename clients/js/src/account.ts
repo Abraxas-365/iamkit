@@ -215,6 +215,12 @@ export class Account {
     return out.profile ?? {};
   }
 
+  /** Properties the user schema requires, the user may write and has not set yet: what an onboarding form asks for. */
+  async missingProperties(): Promise<string[]> {
+    const out = await this.call<{ missing?: string[] | null }>("GET", "/identity/v1/me/profile");
+    return out.missing ?? [];
+  }
+
   /** Changes self-service profile properties; answers the profile after the change. */
   async updateProperties(profile: Record<string, unknown>): Promise<Record<string, unknown>> {
     const out = await this.call<{ profile: Record<string, unknown> | null }>("PATCH", "/identity/v1/me/profile", { scopeInBody: true, body: { profile } });

@@ -69,7 +69,11 @@ func (r *Repository) Create(ctx context.Context, environment identity.Environmen
 	if !input.NoMetadata() {
 		metadata = string(input.Metadata)
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO users(id,environment_id,email,name,password_hash,otp_enabled,avatar_url,username,home_organization_id,kind,external_id,email_verified,metadata) VALUES($1,$2,nullif($3,''),$4,$5,$6,$7,nullif($8,''),$9,$10,nullif($11,''),$12,$13::jsonb)`, id, environment, input.Email, input.Name, hash, input.OTPEnabled, input.AvatarURL, input.Username, input.HomeOrganization, kind(input.Kind), input.ExternalID, input.EmailVerified, metadata)
+	profile := "{}"
+	if !input.NoProfile() {
+		profile = string(input.Profile)
+	}
+	_, err = tx.ExecContext(ctx, `INSERT INTO users(id,environment_id,email,name,password_hash,otp_enabled,avatar_url,username,home_organization_id,kind,external_id,email_verified,metadata,profile) VALUES($1,$2,nullif($3,''),$4,$5,$6,$7,nullif($8,''),$9,$10,nullif($11,''),$12,$13::jsonb,$14::jsonb)`, id, environment, input.Email, input.Name, hash, input.OTPEnabled, input.AvatarURL, input.Username, input.HomeOrganization, kind(input.Kind), input.ExternalID, input.EmailVerified, metadata, profile)
 	if usernameTaken(err) {
 		return errx.Conflict("username is taken")
 	}

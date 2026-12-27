@@ -74,7 +74,7 @@ Sources:
 
 | `--from` | Input | Mapping |
 | --- | --- | --- |
-| `iamkit` | JSON array or JSON Lines of the create shape: `email`, `name`, `username`, `external_id`, `password_hash`, `email_verified`, `metadata`, `home_organization_id`, `otp_enabled`, `avatar_url` | Passed through; unknown fields are refused |
+| `iamkit` | JSON array or JSON Lines of the create shape: `email`, `name`, `username`, `external_id`, `password_hash`, `email_verified`, `metadata`, `profile`, `home_organization_id`, `otp_enabled`, `avatar_url` | Passed through; unknown fields are refused |
 | `auth0` | Bulk export, JSON Lines | `user_id` → `external_id`; name from `name`, else `given_name` + `family_name`, else `nickname`, else the email local part; `passwordHash` or `custom_password_hash.hash.value` when already in a supported format; users without an email are skipped |
 | `firebase` | `firebase auth:export users.json --format=json` | `localId` → `external_id`, `displayName` → name; `passwordHash` and `salt` become `$firebase-scrypt$m=<mem-cost>,r=<rounds>$<salt>$<hash>$<salt-separator>$<hash-key>` (URL-safe or unpadded base64 is normalised); users without `passwordHash` import without a password |
 | `clerk` | CSV export; headers are matched case-insensitively, extra columns ignored | `id`, `first_name` + `last_name`, `username`, `primary_email_address`; `password_digest` for `password_hasher` `bcrypt`, `argon2id`, `argon2i` and `pbkdf2_sha256` (Django format); other hashers are skipped |

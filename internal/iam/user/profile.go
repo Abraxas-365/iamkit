@@ -57,6 +57,17 @@ type Property struct {
 	Name  string
 	Self  string // "", SelfRead or SelfWrite
 	Claim string
+	// Required: the schema's top-level "required" names the property.
+	Required bool
+}
+
+// OwnProfile is a user's profile as they see it themselves.
+type OwnProfile struct {
+	// Profile holds the x-iamkit-self properties that are set.
+	Profile map[string]json.RawMessage `json:"profile"`
+	// Missing names the required properties that are not set and that the
+	// user can fill in (x-iamkit-self: write), in alphabetical order.
+	Missing []string `json:"missing"`
 }
 
 // ProfileRow is a user's profile, for checking profiles against a schema.
@@ -77,6 +88,7 @@ func Properties(raw json.RawMessage) ([]Property, error) {
 	var schema struct {
 		Type       any                        `json:"type"`
 		Properties map[string]json.RawMessage `json:"properties"`
+		Required   json.RawMessage            `json:"required"`
 	}
 	if len(bytes.TrimSpace(raw)) == 0 || json.Unmarshal(raw, &schema) != nil {
 		return nil, errx.Validation("schema must be a JSON object")
@@ -84,6 +96,8 @@ func Properties(raw json.RawMessage) ([]Property, error) {
 	if schema.Type != "object" {
 		return nil, errx.Validation(`schema type must be "object"`)
 	}
+	var required []string
+	_ = json.Unmarshal(schema.Required, &required) // SchemaValidator.Check reports a malformed list
 	out := []Property{}
 	claims := map[string]bool{}
 	for name, body := range schema.Properties {
@@ -94,7 +108,7 @@ func Properties(raw json.RawMessage) ([]Property, error) {
 		if json.Unmarshal(body, &annotations) != nil {
 			return nil, errx.Validation("schema property " + name + " must be an object")
 		}
-		p := Property{Name: name}
+		p := Property{Name: name, Required: slices.Contains(required, name)}
 		if annotations.Self != nil {
 			if *annotations.Self != SelfRead && *annotations.Self != SelfWrite {
 				return nil, errx.Validation(`x-iamkit-self of ` + name + ` must be "read" or "write"`)
@@ -153,6 +167,67 @@ func MergeProfile(current, patch json.RawMessage, allowed []string) (json.RawMes
 	}
 	if len(out) > identity.MetadataMaxSize {
 		return nil, errx.Validation("profile must be at most 32 KiB")
+	}
+	return out, nil
+}
+
+// WritableProperties names the properties users may change themselves.
+func WritableProperties(properties []Property) []string {
+	out := []string{}
+	for _, p := range properties {
+		if p.Self == SelfWrite {
+			out = append(out, p.Name)
+		}
+	}
+	return out
+}
+
+// SelfView is the profile as its user sees it.
+func SelfView(profile json.RawMessage, properties []Property) OwnProfile {
+	visible := []string{}
+	for _, p := range properties {
+		if p.Self != "" {
+			visible = append(visible, p.Name)
+		}
+	}
+	out := OwnProfile{Profile: PickProfile(profile, visible), Missing: []string{}}
+	for _, p := range properties {
+		if _, set := out.Profile[p.Name]; p.Required && p.Self == SelfWrite && !set {
+			out.Missing = append(out.Missing, p.Name)
+		}
+	}
+	return out
+}
+
+// SelfSchema is the schema a user's own change of profile must match: the
+// top-level "required" loses the names that profile does not set and the
+// user may not write, since only an operator can fill those in. Everything
+// else is checked as saved.
+func SelfSchema(schema, profile json.RawMessage, writable []string) (json.RawMessage, error) {
+	object := map[string]json.RawMessage{}
+	if err := json.Unmarshal(schema, &object); err != nil {
+		return nil, errx.Validation("schema must be a JSON object")
+	}
+	var required []string
+	if json.Unmarshal(object["required"], &required) != nil {
+		return schema, nil
+	}
+	set := PickProfile(profile, required)
+	kept := slices.DeleteFunc(slices.Clone(required), func(name string) bool {
+		_, found := set[name]
+		return !found && !slices.Contains(writable, name)
+	})
+	if len(kept) == len(required) {
+		return schema, nil
+	}
+	list, err := json.Marshal(kept)
+	if err != nil {
+		return nil, errx.Wrap(err, "encode user schema", errx.TypeInternal)
+	}
+	object["required"] = list
+	out, err := json.Marshal(object)
+	if err != nil {
+		return nil, errx.Wrap(err, "encode user schema", errx.TypeInternal)
 	}
 	return out, nil
 }

@@ -96,10 +96,14 @@ class Users(_Resource):
         home_organization_id: str | None = None,
         kind: str | None = None,
         metadata: Mapping[str, Any] | None = None,
+        profile: Mapping[str, Any] | None = None,
         avatar_url: str | None = None,
         otp_enabled: bool | None = None,
     ) -> JSON:
-        """Creates a user; answers ``{"id": ...}``. ``password`` and ``password_hash`` are exclusive."""
+        """Creates a user; answers ``{"id": ...}``. ``password`` and ``password_hash`` are exclusive.
+
+        ``profile`` is checked against the environment's user schema; without it the profile starts empty.
+        """
         body = compact(
             {
                 "email": email,
@@ -112,6 +116,7 @@ class Users(_Resource):
                 "home_organization_id": home_organization_id,
                 "kind": kind,
                 "metadata": metadata,
+                "profile": profile,
                 "avatar_url": avatar_url,
                 "otp_enabled": otp_enabled,
             }

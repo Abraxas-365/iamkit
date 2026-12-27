@@ -122,6 +122,13 @@ func convertIAMKit(data []byte) ([]importItem, error) {
 		if string(bytes.TrimSpace(u.Metadata)) == "null" {
 			u.Metadata = nil
 		}
+		if string(bytes.TrimSpace(u.Profile)) == "null" {
+			u.Profile = nil
+		}
+		if len(u.Profile) > 0 && !bytes.HasPrefix(bytes.TrimSpace(u.Profile), []byte("{")) {
+			items = append(items, invalid(r.row, u, "profile must be an object"))
+			continue
+		}
 		items = append(items, importItem{Row: r.row, User: u})
 	}
 	if len(items) == 0 {
