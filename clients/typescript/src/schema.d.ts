@@ -3277,6 +3277,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/identity/v1/device/deny": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** DeviceDeny serves POST /identity/v1/device/deny ("this wasn't me"): the device authorization of the ticket {"authorization_ticket"} is refused under the browser binding cookie (the device's next po... */
+        post: operations["postIdentityDeviceDeny"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/v1/device/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** DeviceLookup serves POST /identity/v1/device/lookup, the first step of a custom device approval page (a client with device_ui custom): the user code the user typed (or the page read from verificati... */
+        post: operations["postIdentityDeviceLookup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/identity/v1/discover": {
         parameters: {
             query?: never;
@@ -8396,6 +8430,7 @@ export interface components {
             connections: components["schemas"]["ConnectionSummary"][] | null;
             consent?: components["schemas"]["ConsentInfo"] | null;
             consent_required: boolean;
+            device?: components["schemas"]["DeviceInfo"] | null;
             /** @description UUID (empty when unset) */
             environment_id: string;
             languages: string[] | null;
@@ -8530,6 +8565,8 @@ export interface components {
             backchannel_logout_session_required?: boolean | null;
             backchannel_logout_uri?: string | null;
             consent_policy?: string | null;
+            device_ui?: string | null;
+            device_verification_uri?: string | null;
             grant_types?: string[] | null;
             hosted_login?: boolean | null;
             initiate_login_uri?: string | null;
@@ -8550,6 +8587,8 @@ export interface components {
             backchannel_logout_session_required: boolean;
             backchannel_logout_uri: string;
             consent_policy: string;
+            device_ui: string;
+            device_verification_uri: string;
             grant_types: string[] | null;
             hosted_login: boolean;
             /** @description UUID (empty when unset) */
@@ -8924,6 +8963,9 @@ export interface components {
             last_seen_at: string;
             user_agent?: string;
         };
+        DeviceApproval: {
+            status: string;
+        };
         DeviceAuthorization: {
             device_code: string;
             expires_in: number;
@@ -8931,6 +8973,45 @@ export interface components {
             user_code: string;
             verification_uri: string;
             verification_uri_complete: string;
+        };
+        DeviceInfo: {
+            application_name: string;
+            client: components["schemas"]["ConnectedClient"];
+            /** Format: date-time */
+            expires_at: string;
+            expires_in: number;
+            scopes: components["schemas"]["ScopeInfo"][] | null;
+            user_code: string;
+        };
+        DeviceLookupResult: {
+            /** @description UUID (empty when unset) */
+            application_id: string;
+            audience: string;
+            authorization_ticket: string;
+            branding: components["schemas"]["Branding"];
+            captcha?: components["schemas"]["CaptchaInfo"] | null;
+            /** @description UUID (empty when unset) */
+            client_id: string;
+            /** @description UUID (empty when unset) */
+            connection_id?: string | null;
+            connections: components["schemas"]["ConnectionSummary"][] | null;
+            consent?: components["schemas"]["ConsentInfo"] | null;
+            consent_required: boolean;
+            device?: components["schemas"]["DeviceInfo"] | null;
+            /** @description UUID (empty when unset) */
+            environment_id: string;
+            languages: string[] | null;
+            locale: string;
+            login_hint?: string;
+            methods: components["schemas"]["Methods"];
+            /** @description UUID (empty when unset) */
+            organization_id?: string | null;
+            /** @description UUID (empty when unset) */
+            resource_id: string;
+            scopes: string[] | null;
+            texts: {
+                [key: string]: string;
+            } | null;
         };
         Directories: {
             items: components["schemas"]["CredentialView"][] | null;
@@ -10287,6 +10368,8 @@ export interface components {
             backchannel_logout_session_required?: boolean;
             backchannel_logout_uri?: string;
             consent_policy?: string;
+            device_ui?: string;
+            device_verification_uri?: string;
             grant_types?: string[] | null;
             hosted_login?: boolean;
             initiate_login_uri?: string;
@@ -24350,7 +24433,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Completion"];
+                    "application/json": components["schemas"]["Completion"] | components["schemas"]["DeviceApproval"];
                 };
             };
             /** @description No content */
@@ -24565,6 +24648,99 @@ export interface operations {
             };
         };
     };
+    postIdentityDeviceDeny: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    authorization_ticket?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        status: string;
+                    };
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postIdentityDeviceLookup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    captcha_token?: string;
+                    user_code?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceLookupResult"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     postIdentityDiscover: {
         parameters: {
             query?: never;
@@ -24641,7 +24817,7 @@ export interface operations {
                     "application/json": {
                         error: string;
                         success: boolean;
-                    } | components["schemas"]["Completion"] | {
+                    } | components["schemas"]["Completion"] | components["schemas"]["DeviceApproval"] | {
                         access_token: string;
                         expires_in: number;
                         recovery_codes?: string[] | null;
@@ -43131,7 +43307,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Completion"];
+                    "application/json": components["schemas"]["Completion"] | components["schemas"]["DeviceApproval"];
                 };
             };
             /** @description No content */

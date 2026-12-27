@@ -157,8 +157,9 @@ type OAuthClient struct {
 	// /oauth/userinfo: resource APIs and authclient.Validator accept JWTs.
 	AccessTokenFormat string `json:"access_token_format,omitempty"`
 	// GrantTypes are the grants the client may use (empty: authorization
-	// code + refresh token). GrantDeviceCode needs HostedLogin; a client
-	// without GrantAuthorizationCode needs no RedirectURIs.
+	// code + refresh token). GrantDeviceCode needs HostedLogin or
+	// DeviceUI DeviceUICustom; a client without GrantAuthorizationCode
+	// needs no RedirectURIs.
 	GrantTypes []string `json:"grant_types,omitempty"`
 	// BackchannelLogoutURI receives an OpenID Connect Back-Channel Logout
 	// token (form field logout_token) whenever a session this client signed
@@ -172,6 +173,15 @@ type OAuthClient struct {
 	// client is first-party): whether its users consent to what it asks
 	// for at a protected resource.
 	ConsentPolicy string `json:"consent_policy,omitempty"`
+	// DeviceUI is DeviceUIHosted (default: users approve device codes at
+	// IAMKit's /hosted/device) or DeviceUICustom (at the client's own page,
+	// DeviceVerificationURI, through the identity API: POST
+	// /identity/v1/device/lookup, then the custom sign-in journey).
+	DeviceUI string `json:"device_ui,omitempty"`
+	// DeviceVerificationURI is the custom approval page (https, or http on
+	// loopback): required with DeviceUICustom. The device is told to open
+	// it, with ?user_code= added for the complete URI.
+	DeviceVerificationURI string `json:"device_verification_uri,omitempty"`
 	// ClientAuthentication of confidential clients (client_secret_basic
 	// when empty; public clients always use none).
 	ClientAuthentication
@@ -184,6 +194,12 @@ const (
 	GrantDeviceCode        = "urn:ietf:params:oauth:grant-type:device_code"
 	// GrantTokenExchange (RFC 8693) is for confidential clients only.
 	GrantTokenExchange = "urn:ietf:params:oauth:grant-type:token-exchange"
+)
+
+// Where users approve a client's device codes (OAuthClient.DeviceUI).
+const (
+	DeviceUIHosted = "hosted"
+	DeviceUICustom = "custom"
 )
 
 // OAuth access token formats.
@@ -209,6 +225,10 @@ type OAuthClientPatch struct {
 	InitiateLoginURI *string `json:"initiate_login_uri,omitempty"`
 	// ConsentPolicy is ConsentRequired or ConsentSkip.
 	ConsentPolicy *string `json:"consent_policy,omitempty"`
+	// DeviceUI is DeviceUIHosted or DeviceUICustom (which needs a
+	// DeviceVerificationURI); DeviceVerificationURI "" clears it.
+	DeviceUI              *string `json:"device_ui,omitempty"`
+	DeviceVerificationURI *string `json:"device_verification_uri,omitempty"`
 	// Authentication, when set, replaces the token endpoint
 	// authentication (switching away from private_key_jwt drops the keys).
 	TokenEndpointAuthMethod *string          `json:"token_endpoint_auth_method,omitempty"`
@@ -255,6 +275,10 @@ type OAuthClientView struct {
 	InitiateLoginURI                 string `json:"initiate_login_uri"`
 	// ConsentPolicy is ConsentRequired or ConsentSkip.
 	ConsentPolicy string `json:"consent_policy"`
+	// DeviceUI is DeviceUIHosted or DeviceUICustom; DeviceVerificationURI
+	// the custom approval page.
+	DeviceUI              string `json:"device_ui"`
+	DeviceVerificationURI string `json:"device_verification_uri"`
 	// System names a client IAMKit registers itself ("org_admin"); it
 	// cannot be changed.
 	System   string          `json:"system,omitempty"`

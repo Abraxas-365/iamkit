@@ -100,7 +100,7 @@ func oauthClientsGetCmd() *cobra.Command {
 }
 
 func oauthClientsCreateCmd() *cobra.Command {
-	var app, resource, redirects, postLogout, origins, format, backchannel, grants, initiate, consent string
+	var app, resource, redirects, postLogout, origins, format, backchannel, grants, initiate, consent, deviceUI, deviceURI string
 	var public, hosted, sessionRequired bool
 	var auth clientAuthFlags
 	cmd := &cobra.Command{
@@ -128,6 +128,15 @@ func oauthClientsCreateCmd() *cobra.Command {
 				}
 				body["consent_policy"] = consent
 			}
+			if deviceUI != "" {
+				if err := checkDeviceUI(deviceUI); err != nil {
+					return err
+				}
+				body["device_ui"] = deviceUI
+			}
+			if deviceURI != "" {
+				body["device_verification_uri"] = deviceURI
+			}
 			if err := auth.apply(cmd, body); err != nil {
 				return err
 			}
@@ -152,6 +161,8 @@ func oauthClientsCreateCmd() *cobra.Command {
 	cmd.Flags().StringVar(&grants, "grant-types", "", grantTypesHelp+" (default authorization_code,refresh_token)")
 	cmd.Flags().StringVar(&initiate, "initiate-login-uri", "", initiateHelp)
 	cmd.Flags().StringVar(&consent, "consent-policy", "", consentPolicyHelp+" (default skip)")
+	cmd.Flags().StringVar(&deviceUI, "device-ui", "", deviceUIHelp+" (default hosted)")
+	cmd.Flags().StringVar(&deviceURI, "device-verification-uri", "", deviceURIHelp)
 	auth.register(cmd)
 	cmd.MarkFlagRequired("app")
 	cmd.MarkFlagRequired("resource")
@@ -159,12 +170,12 @@ func oauthClientsCreateCmd() *cobra.Command {
 }
 
 func oauthClientsUpdateCmd() *cobra.Command {
-	var redirects, postLogout, origins, format, backchannel, grants, initiate, consent string
+	var redirects, postLogout, origins, format, backchannel, grants, initiate, consent, deviceUI, deviceURI string
 	var hosted, sessionRequired bool
 	var auth clientAuthFlags
 	cmd := &cobra.Command{
 		Use:   "update CLIENT_ID",
-		Short: "Change an OAuth client's URIs, allowed origins, hosted login, grant types, access token format, back-channel logout, consent policy or token endpoint authentication",
+		Short: "Change an OAuth client's URIs, allowed origins, hosted login, device approval page, grant types, access token format, back-channel logout, consent policy or token endpoint authentication",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c := mustClient(cmd)
@@ -202,6 +213,15 @@ func oauthClientsUpdateCmd() *cobra.Command {
 				}
 				body["consent_policy"] = consent
 			}
+			if cmd.Flags().Changed("device-ui") {
+				if err := checkDeviceUI(deviceUI); err != nil {
+					return err
+				}
+				body["device_ui"] = deviceUI
+			}
+			if cmd.Flags().Changed("device-verification-uri") {
+				body["device_verification_uri"] = deviceURI
+			}
 			if err := auth.apply(cmd, body); err != nil {
 				return err
 			}
@@ -222,6 +242,8 @@ func oauthClientsUpdateCmd() *cobra.Command {
 	cmd.Flags().StringVar(&grants, "grant-types", "", grantTypesHelp+" (replaces the list)")
 	cmd.Flags().StringVar(&initiate, "initiate-login-uri", "", initiateHelp+" (empty turns it off)")
 	cmd.Flags().StringVar(&consent, "consent-policy", "", consentPolicyHelp)
+	cmd.Flags().StringVar(&deviceUI, "device-ui", "", deviceUIHelp)
+	cmd.Flags().StringVar(&deviceURI, "device-verification-uri", "", deviceURIHelp+" (empty clears)")
 	auth.register(cmd)
 	return cmd
 }
@@ -245,7 +267,18 @@ func checkConsentPolicy(v string) error {
 	return nil
 }
 
-const grantTypesHelp = "Comma-separated grants: authorization_code, refresh_token, device_code (needs --hosted-login), token_exchange (confidential clients)"
+const deviceUIHelp = "Where users approve device codes: hosted (IAMKit's /hosted/device) or custom (the client's own page, --device-verification-uri)"
+
+const deviceURIHelp = "The client's own device approval page (HTTPS, or http on loopback), required with --device-ui custom"
+
+func checkDeviceUI(v string) error {
+	if v != "hosted" && v != "custom" {
+		return fmt.Errorf("--device-ui must be hosted or custom")
+	}
+	return nil
+}
+
+const grantTypesHelp = "Comma-separated grants: authorization_code, refresh_token, device_code (needs --hosted-login or --device-ui custom), token_exchange (confidential clients)"
 
 // grantTypes reads --grant-types, expanding device_code and token_exchange
 // to their URNs.

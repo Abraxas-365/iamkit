@@ -1073,6 +1073,16 @@
           "consent_required": {
             "type": "boolean"
           },
+          "device": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "environment_id": {
             "description": "UUID (empty when unset)",
             "type": "string"
@@ -1602,6 +1612,18 @@
               "null"
             ]
           },
+          "device_ui": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "device_verification_uri": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "grant_types": {
             "items": {
               "type": "string"
@@ -1703,6 +1725,12 @@
           "consent_policy": {
             "type": "string"
           },
+          "device_ui": {
+            "type": "string"
+          },
+          "device_verification_uri": {
+            "type": "string"
+          },
           "grant_types": {
             "items": {
               "type": "string"
@@ -1792,6 +1820,8 @@
           "backchannel_logout_session_required",
           "backchannel_logout_uri",
           "consent_policy",
+          "device_ui",
+          "device_verification_uri",
           "grant_types",
           "hosted_login",
           "id",
@@ -3118,6 +3148,17 @@
         ],
         "type": "object"
       },
+      "DeviceApproval": {
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "type": "object"
+      },
       "DeviceAuthorization": {
         "properties": {
           "device_code": {
@@ -3146,6 +3187,182 @@
           "user_code",
           "verification_uri",
           "verification_uri_complete"
+        ],
+        "type": "object"
+      },
+      "DeviceInfo": {
+        "properties": {
+          "application_name": {
+            "type": "string"
+          },
+          "client": {
+            "$ref": "#/components/schemas/ConnectedClient"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "expires_in": {
+            "type": "integer"
+          },
+          "scopes": {
+            "items": {
+              "$ref": "#/components/schemas/ScopeInfo"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "user_code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "application_name",
+          "client",
+          "expires_at",
+          "expires_in",
+          "scopes",
+          "user_code"
+        ],
+        "type": "object"
+      },
+      "DeviceLookupResult": {
+        "properties": {
+          "application_id": {
+            "description": "UUID (empty when unset)",
+            "type": "string"
+          },
+          "audience": {
+            "type": "string"
+          },
+          "authorization_ticket": {
+            "type": "string"
+          },
+          "branding": {
+            "$ref": "#/components/schemas/Branding"
+          },
+          "captcha": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaptchaInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "client_id": {
+            "description": "UUID (empty when unset)",
+            "type": "string"
+          },
+          "connection_id": {
+            "description": "UUID (empty when unset)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "connections": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionSummary"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "consent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConsentInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "consent_required": {
+            "type": "boolean"
+          },
+          "device": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DeviceInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "environment_id": {
+            "description": "UUID (empty when unset)",
+            "type": "string"
+          },
+          "languages": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "locale": {
+            "type": "string"
+          },
+          "login_hint": {
+            "type": "string"
+          },
+          "methods": {
+            "$ref": "#/components/schemas/Methods"
+          },
+          "organization_id": {
+            "description": "UUID (empty when unset)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "resource_id": {
+            "description": "UUID (empty when unset)",
+            "type": "string"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "texts": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "application_id",
+          "audience",
+          "authorization_ticket",
+          "branding",
+          "client_id",
+          "connections",
+          "consent_required",
+          "environment_id",
+          "languages",
+          "locale",
+          "methods",
+          "resource_id",
+          "scopes",
+          "texts"
         ],
         "type": "object"
       },
@@ -8509,6 +8726,12 @@
             "type": "string"
           },
           "consent_policy": {
+            "type": "string"
+          },
+          "device_ui": {
+            "type": "string"
+          },
+          "device_verification_uri": {
             "type": "string"
           },
           "grant_types": {
@@ -33574,7 +33797,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Completion"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Completion"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DeviceApproval"
+                    }
+                  ]
                 }
               }
             },
@@ -33896,6 +34126,129 @@
         ]
       }
     },
+    "/identity/v1/device/deny": {
+      "post": {
+        "operationId": "postIdentityDeviceDeny",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "authorization_ticket": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              },
+              "text/plain": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "DeviceDeny serves POST /identity/v1/device/deny (\"this wasn't me\"): the device authorization of the ticket {\"authorization_ticket\"} is refused under the browser binding cookie (the device's next po...",
+        "tags": [
+          "Identity API"
+        ]
+      }
+    },
+    "/identity/v1/device/lookup": {
+      "post": {
+        "operationId": "postIdentityDeviceLookup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "captcha_token": {
+                    "type": "string"
+                  },
+                  "user_code": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceLookupResult"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              },
+              "text/plain": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "DeviceLookup serves POST /identity/v1/device/lookup, the first step of a custom device approval page (a client with device_ui custom): the user code the user typed (or the page read from verificati...",
+        "tags": [
+          "Identity API"
+        ]
+      }
+    },
     "/identity/v1/discover": {
       "post": {
         "operationId": "postIdentityDiscover",
@@ -34022,6 +34375,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/Completion"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DeviceApproval"
                     },
                     {
                       "properties": {
@@ -63977,7 +64333,14 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Completion"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/Completion"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DeviceApproval"
+                    }
+                  ]
                 }
               }
             },
