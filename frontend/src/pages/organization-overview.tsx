@@ -45,7 +45,7 @@ export function OrganizationOverview() {
     revoke: async id => { await api.delete(`${path}/setup-links/${id}`) },
   }), [path])
   const domainJoin = useMemo<DomainJoinTransport>(() => ({
-    groups: signal => api.get<{ items: { id: string; name: string }[] }>(`${path}/groups?source=manual&limit=100`, signal).then(r => r.items ?? []),
+    groups: { path: `${path}/groups`, params: { source: 'manual' } },
     domains: signal => api.get<{ items: { domain: string; verified: boolean }[] }>(`${path}/domains?limit=100`, signal).then(r => r.items ?? []),
     save: async body => { await api.patch(path, body) },
   }), [path])

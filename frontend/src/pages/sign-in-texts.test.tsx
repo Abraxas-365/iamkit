@@ -78,8 +78,8 @@ it('edits an organization in another language and removes its texts', async () =
   saved = { 'hosted.title.sign_in': 'Hola' }
   open()
   const scope = await screen.findByLabelText('Texts for')
-  await waitFor(() => expect(scope.querySelector('option[value="organization:o1"]')).toBeTruthy())
-  await userEvent.selectOptions(scope, 'organization:o1')
+  await userEvent.click(scope)
+  await userEvent.click(await screen.findByRole('option', { name: /Acme/ }))
   await userEvent.selectOptions(screen.getByLabelText('Language'), 'es')
   await waitFor(() => expect((screen.getByLabelText('hosted.title.sign_in') as HTMLInputElement).value).toBe('Hola'))
   await waitFor(() => expect(calls('POST').at(-1)?.body).toMatchObject({ organization_id: 'o1', locale: 'es' }))

@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { message } from '@/lib/utils'
-import { useList } from '@/hooks/use-list'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { CopyField, ErrorState, selectClass } from '@/components/library/patterns'
+import { SearchSelect } from '@/components/ui/search-select'
+import { CopyField, ErrorState } from '@/components/library/patterns'
 import { t } from '@/lib/i18n'
 
 /** oauth.PresetView: a known MCP client the environment can enable. */
@@ -43,12 +43,11 @@ export function clientSnippet(preset: string, serverName: string, serverUrl: str
  * client_id and the configuration snippet. `server` fixes the server; without
  * it the dialog asks which one. */
 export function TemplateClientDialog({ base, preset, server, onClose, onDone }: { base: string; preset: ClientPreset; server?: McpServer; onClose: () => void; onDone?: () => void }) {
-  const servers = useList<McpServer>(server ? null : `${base}/protected-resources?limit=100`)
-  const [chosen, setChosen] = useState('')
+  const [chosen, setChosen] = useState<McpServer>()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [result, setResult] = useState<PresetResult | null>(null)
-  const target = server ?? servers.data.find(s => s.id === (chosen || servers.data[0]?.id))
+  const target = server ?? chosen
   const snippet = result?.client && target ? clientSnippet(preset.key, target.name, target.uri, result.client.client_id) : null
   const create = async () => {
     if (!target) return
@@ -64,11 +63,7 @@ export function TemplateClientDialog({ base, preset, server, onClose, onDone }: 
       <DialogDescription className="text-muted-foreground">{t('{{name}} cannot name itself with a metadata document, so IAMKit creates a fixed public client for it, with the redirect addresses it uses. You then give its client ID to {{name2}}.', { name: preset.name, name2: preset.name })}</DialogDescription>
       {!server && <div className="space-y-1.5">
         <label htmlFor="template-server" className="text-sm font-medium">{t('MCP server')}</label>
-        <select id="template-server" className={selectClass} value={chosen || servers.data[0]?.id || ''} disabled={busy || servers.loading} onChange={e => setChosen(e.target.value)}>
-          {servers.data.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-        {!servers.loading && !servers.error && servers.data.length === 0 && <p className="text-xs text-muted-foreground">{t('Register an MCP server on one of your resources first.')}</p>}
-        {servers.error && <ErrorState error={servers.error} retry={servers.reload} />}
+        <SearchSelect id="template-server" path={`${base}/protected-resources`} required disabled={busy} placeholder={t('Search MCP servers…')} prompt={t('Register an MCP server on one of your resources first.')} onChange={(_, item) => setChosen(item as McpServer | undefined)} />
       </div>}
       {preset.redirect_uris && preset.redirect_uris.length > 0 && <div className="space-y-1">
         <p className="text-sm font-medium">{t('Redirect addresses')}</p>

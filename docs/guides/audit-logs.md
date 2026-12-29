@@ -112,6 +112,11 @@ are queued in the writing transaction and do not need that polling gap.
 
 `GET …/audit-logs/events/{id}` reads one event.
 
+`GET …/audit-logs/events/parties?role=actor|target` lists who acted, or what was
+acted on, with their latest `name`, so a filter can offer names instead of asking
+for an ID. `search` matches the name or the ID, `organization_id` narrows it, and
+only the newest 10,000 events are looked at.
+
 ## Export
 
 `GET …/audit-logs/events/export?format=ndjson|csv` streams every matching event,

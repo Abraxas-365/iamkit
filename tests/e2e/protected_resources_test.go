@@ -135,6 +135,11 @@ func TestProtectedResources(t *testing.T) {
 	if list := e.Must("GET", e.Base+"/protected-resources", e.Owner, nil, 200).JSON; list["page"].(map[string]any)["total"].(float64) != 1 {
 		t.Fatalf("list: %v", list)
 	}
+	for search, total := range map[string]float64{"tool": 1, "example": 1, "nothing-like-it": 0} {
+		if list := e.Must("GET", e.Base+"/protected-resources?search="+search, e.Owner, nil, 200).JSON; list["page"].(map[string]any)["total"].(float64) != total {
+			t.Fatalf("search %q: %v", search, list)
+		}
+	}
 	e.Must("POST", e.Base+"/protected-resources", e.Owner, fiber.Map{"application_id": e.Client, "resource_id": got["resource_id"], "name": "Again"}, 409)
 	// The console offers only applications linked to the resource.
 	if apps := e.Must("GET", e.Base+"/applications?resource_id="+got["resource_id"].(string), e.Owner, nil, 200).JSON; apps["page"].(map[string]any)["total"].(float64) != 1 || apps["items"].([]any)[0].(map[string]any)["id"] != e.Client {

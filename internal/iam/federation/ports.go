@@ -28,6 +28,9 @@ type Queries interface {
 	List(ctx context.Context, environment identity.EnvironmentID, filter ConnectionFilter, page query.Pagination) (query.Paginated[ConnectionView], error)
 	Connection(ctx context.Context, environment identity.EnvironmentID, connection identity.ConnectionID) (ConnectionDetail, error)
 	Identities(ctx context.Context, environment identity.EnvironmentID, connection identity.ConnectionID, page query.Pagination) (query.Paginated[ExternalIdentityView], error)
+	// LoginClients lists the clients an IdP-initiated sign-in of the
+	// organization can go to (those Repository.LoginClient accepts).
+	LoginClients(ctx context.Context, environment identity.EnvironmentID, organization identity.OrganizationID, page query.Pagination) (query.Paginated[LoginClientView], error)
 }
 type Flows interface {
 	Discover(ctx context.Context, environment identity.EnvironmentID, email string) (Discovery, error)
@@ -137,6 +140,8 @@ type Repository interface {
 	// organization can use (its resource is not grant-restricted, is owned
 	// by the organization or granted to it); not found otherwise.
 	LoginClient(ctx context.Context, environment identity.EnvironmentID, organization identity.OrganizationID, client identity.ClientID) (LoginClient, error)
+	// LoginClients lists the clients LoginClient returns, by application.
+	LoginClients(ctx context.Context, environment identity.EnvironmentID, organization identity.OrganizationID, page query.Pagination) (query.Paginated[LoginClientView], error)
 	// AcceptInitiated spends the assertion of an IdP-initiated response
 	// (401 on a replay) and records the connection.idp_initiated event for
 	// the client, in one transaction.

@@ -5,7 +5,8 @@ import { Badge } from '@/components/ui/badge'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { DataTable, EmptyState, Properties, Time, selectClass, splitList } from '@/components/library/patterns'
+import { SearchSelect, type SearchItem } from '@/components/ui/search-select'
+import { DataTable, EmptyState, Properties, Time, splitList } from '@/components/library/patterns'
 import { cn, message } from '@/lib/utils'
 import { formatDateTime, t } from '@/lib/i18n'
 
@@ -26,6 +27,8 @@ export type ExportFormat = 'ndjson' | 'csv'
  * through the browser (the portal). Keep the object stable (useMemo). */
 export interface AuditTransport {
   list: (params: URLSearchParams, signal: AbortSignal) => Promise<AuditPage>
+  /** Who acted (or what was acted on) lately, to filter by one of them. */
+  parties: (params: URLSearchParams, signal: AbortSignal) => Promise<{ items: AuditParty[] }>
   exportHref?: (format: ExportFormat, params: URLSearchParams) => string
   save?: (format: ExportFormat, params: URLSearchParams) => Promise<void>
 }
@@ -35,14 +38,21 @@ const noFilters: Filters = { organization: '', action: '', actor: '', target: ''
 
 const instant = (local: string) => { const d = new Date(local); return local && !Number.isNaN(d.getTime()) ? d.toISOString() : '' }
 
+/** partyKey identifies a party in a filter: IDs are the application's own and
+ * unique only within a type. */
+const partyKey = (p: { type?: unknown; id?: unknown }) => JSON.stringify([p.type, p.id])
+
 /** filterParams turns the filters into the query the list and export share. */
 export function filterParams(f: Filters): URLSearchParams {
   const p = new URLSearchParams()
   if (f.organization) p.set('organization_id', f.organization)
   const actions = splitList(f.action)
   if (actions.length) p.set('action', actions.join(','))
-  if (f.actor.trim()) p.set('actor_id', f.actor.trim())
-  if (f.target.trim()) p.set('target_id', f.target.trim())
+  for (const role of ['actor', 'target'] as const) {
+    if (!f[role]) continue
+    const [type, id] = JSON.parse(f[role]) as [string, string]
+    p.set(`${role}_type`, type); p.set(`${role}_id`, id)
+  }
   if (instant(f.from)) p.set('occurred_after', instant(f.from))
   if (instant(f.to)) p.set('occurred_before', instant(f.to))
   return p
@@ -57,11 +67,13 @@ export function saveBlob(name: string, blob: Blob) {
 }
 
 const party = (p: AuditParty) => p.name || p.id
+const partyOption = (p: SearchItem) => ({ id: partyKey(p), label: String(p.name || p.id), hint: String(p.type), code: String(p.id) })
 
 /** AuditLogView lists the app audit log: filters, cursor "load more", a
  * detail dialog with the raw JSON and NDJSON/CSV exports of the filtered
- * events. With `organizations` it offers an organization filter. */
-export function AuditLogView({ transport, organizations }: { transport: AuditTransport; organizations?: [string, string][] }) {
+ * events. With `organizations` (their names, and the collection to search
+ * them in) it offers an organization filter. */
+export function AuditLogView({ transport, organizations }: { transport: AuditTransport; organizations?: { path: string; names: [string, string][] } }) {
   const id = useId()
   const [draft, setDraft] = useState(noFilters)
   const [applied, setApplied] = useState(noFilters)
@@ -88,8 +100,18 @@ export function AuditLogView({ transport, organizations }: { transport: AuditTra
       setState(s => ({ ...s, items: [...s.items, ...(page.items ?? [])], next: page.next ?? 0 }))
     } catch (e) { toast.error(message(e)) } finally { setLoadingMore(false) }
   }
-  const orgName = new Map(organizations)
+  const orgName = new Map(organizations?.names)
   const set = (field: keyof Filters) => (e: { target: { value: string } }) => setDraft(d => ({ ...d, [field]: e.target.value }))
+  const partyFilter = (role: 'actor' | 'target', label: string, all: string) => <div className="w-48 space-y-1">
+    <label className="block text-xs text-muted-foreground" htmlFor={`${id}-${role}`}>{label}</label>
+    <SearchSelect id={`${id}-${role}`} placeholder={all} mapItem={partyOption} value={draft[role]} onChange={value => setDraft(d => ({ ...d, [role]: value }))}
+      load={async (search, signal) => {
+        const p = new URLSearchParams({ role, limit: '25' })
+        if (search) p.set('search', search)
+        if (draft.organization) p.set('organization_id', draft.organization)
+        return (await transport.parties(p, signal)).items as unknown as SearchItem[]
+      }} />
+  </div>
   const exportLink = (format: ExportFormat, label: string) => {
     const params = new URLSearchParams(key)
     if (transport.exportHref) return <a key={format} href={transport.exportHref(format, params)} download className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}><Download /> {label}</a>
@@ -100,17 +122,15 @@ export function AuditLogView({ transport, organizations }: { transport: AuditTra
   }
   return <div className="space-y-4">
     <form className="flex flex-wrap items-end gap-3" aria-label={t('Filter events')} onSubmit={e => { e.preventDefault(); setApplied(draft) }}>
-      {organizations && <div className="space-y-1">
-        <label className="text-xs text-muted-foreground" htmlFor={`${id}-org`}>{t('Organization')}</label>
-        <select id={`${id}-org`} className={cn(selectClass, 'w-48')} value={draft.organization} onChange={set('organization')}>
-          <option value="">{t('All organizations')}</option>{organizations.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-        </select>
+      {organizations && <div className="w-48 space-y-1">
+        <label className="block text-xs text-muted-foreground" htmlFor={`${id}-org`}>{t('Organization')}</label>
+        <SearchSelect id={`${id}-org`} path={organizations.path} placeholder={t('All organizations')} value={draft.organization} onChange={organization => setDraft(d => ({ ...d, organization }))} />
       </div>}
-      <div className="space-y-1"><label className="text-xs text-muted-foreground" htmlFor={`${id}-action`}>{t('Action')}</label><Input id={`${id}-action`} className="w-48" placeholder="invoice.created" value={draft.action} onChange={set('action')} /></div>
-      <div className="space-y-1"><label className="text-xs text-muted-foreground" htmlFor={`${id}-actor`}>{t('Actor ID')}</label><Input id={`${id}-actor`} className="w-44" value={draft.actor} onChange={set('actor')} /></div>
-      <div className="space-y-1"><label className="text-xs text-muted-foreground" htmlFor={`${id}-target`}>{t('Target ID')}</label><Input id={`${id}-target`} className="w-44" value={draft.target} onChange={set('target')} /></div>
-      <div className="space-y-1"><label className="text-xs text-muted-foreground" htmlFor={`${id}-from`}>{t('From')}</label><Input id={`${id}-from`} type="datetime-local" className="w-48" value={draft.from} onChange={set('from')} /></div>
-      <div className="space-y-1"><label className="text-xs text-muted-foreground" htmlFor={`${id}-to`}>{t('To')}</label><Input id={`${id}-to`} type="datetime-local" className="w-48" value={draft.to} onChange={set('to')} /></div>
+      <div className="w-48 space-y-1"><label className="block text-xs text-muted-foreground" htmlFor={`${id}-action`}>{t('Action')}</label><Input id={`${id}-action`} className="w-48" placeholder="invoice.created" value={draft.action} onChange={set('action')} /></div>
+      {partyFilter('actor', t('Actor'), t('Any actor'))}
+      {partyFilter('target', t('Target'), t('Any target'))}
+      <div className="w-48 space-y-1"><label className="block text-xs text-muted-foreground" htmlFor={`${id}-from`}>{t('From')}</label><Input id={`${id}-from`} type="datetime-local" className="w-48" value={draft.from} onChange={set('from')} /></div>
+      <div className="w-48 space-y-1"><label className="block text-xs text-muted-foreground" htmlFor={`${id}-to`}>{t('To')}</label><Input id={`${id}-to`} type="datetime-local" className="w-48" value={draft.to} onChange={set('to')} /></div>
       <Button type="submit" size="sm">{t('Apply filters')}</Button>
       <Button type="button" variant="ghost" size="sm" onClick={() => { setDraft(noFilters); setApplied(noFilters) }}>{t('Clear')}</Button>
       <span className="ml-auto flex flex-wrap gap-2">{exportLink('ndjson', t('Export NDJSON'))}{exportLink('csv', t('Export CSV'))}</span>

@@ -122,7 +122,7 @@ function RoleForm({ base, row, onClose, onSaved }: { base: string; row?: Entity;
         {row ? (
           <>
             <input type="hidden" name="resource_id" value={row.resource_id} />
-            <Input id={`${id}-resource`} value={row.resource_id} disabled className="font-mono text-xs" />
+            <Input id={`${id}-resource`} value={row.resource_name || t('Unavailable')} disabled />
             <p className="text-xs text-muted-foreground">{t('Resource cannot be changed on an existing role.')}</p>
           </>
         ) : (
@@ -169,7 +169,7 @@ function GrantForm({ base, row, onClose, onSaved }: { base: string; row?: Entity
         {isEdit ? (
           <>
             <input type="hidden" name="organization_id" value={row.organization_id} />
-            <Input id={`${id}-org`} value={row.organization_id} disabled className="font-mono text-xs" />
+            <Input id={`${id}-org`} value={row.organization_name || t('Unavailable')} disabled />
           </>
         ) : (
           <SearchSelect id={`${id}-org`} name="organization_id" path={`${base}/organizations`} mapItem={named} required disabled={busy} placeholder={t('Search organization…')} />
@@ -180,7 +180,7 @@ function GrantForm({ base, row, onClose, onSaved }: { base: string; row?: Entity
         {isEdit ? (
           <>
             <input type="hidden" name="user_id" value={row.user_id} />
-            <Input id={`${id}-user`} value={row.user_id} disabled className="font-mono text-xs" />
+            <Input id={`${id}-user`} value={row.user_name || t('Unavailable')} disabled />
           </>
         ) : (
           <SearchSelect id={`${id}-user`} name="user_id" path={`${base}/users`} mapItem={named} required disabled={busy} placeholder={t('Search user…')} />
@@ -191,7 +191,7 @@ function GrantForm({ base, row, onClose, onSaved }: { base: string; row?: Entity
         {isEdit ? (
           <>
             <input type="hidden" name="resource_id" value={row.resource_id} />
-            <Input id={`${id}-resource`} value={row.resource_id} disabled className="font-mono text-xs" />
+            <Input id={`${id}-resource`} value={row.resource_name || t('Unavailable')} disabled />
             <p className="text-xs text-muted-foreground">{t('Resource cannot be changed on an existing grant.')}</p>
           </>
         ) : (

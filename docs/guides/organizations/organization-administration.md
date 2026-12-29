@@ -238,7 +238,9 @@ stays open to every organization, as before; ownership then only lets the
 owner's administrators manage grants in advance.
 
 The owner's administrators with `iam:org:resources:write` (the *Resource
-manager* role) grant it themselves through `PUT /resource-grants`; operators
+manager* role) grant it themselves through `PUT /resource-grants`. The portal finds
+the other organization by its whole verified domain; organizations are never
+listed to each other, and a partial domain finds nothing. Operators
 use the management API, `iam resources grants set`, or the resource's page in
 the console. The granted organization's administrators then assign the
 granted roles to their members like any other role. Narrowing a grant,
@@ -258,6 +260,7 @@ request and response bodies are the management API's.
 | `GET /members`, `PATCH /members/:user` (`sso_bypass`), `DELETE /members/:user` | `iam:org:members:read`, `iam:org:members:write` |
 | `GET /users` (home users, `?state=`), `GET /users/:user` (any member) | `iam:org:members:read` |
 | `POST /users`, `PATCH /users/:user`, `POST /users/:user/deactivate`, `/reactivate`, `/unlock` | `iam:org:users:write` |
+| `GET /login-clients` (the OAuth clients an IdP-initiated sign-in can land on) | `iam:org:sso:write` |
 | `GET /roles`, `GET /members/:user/roles` | `iam:org:roles:read` |
 | `POST /role-assignments` (`user_id`, `role_id`), `DELETE /role-assignments/:user/:role` | `iam:org:roles:assign` |
 | `GET /invitations`, `POST /invitations`, `POST /invitations/:invitation/resend`, `DELETE /invitations/:invitation` | `iam:org:members:read`, `iam:org:invitations:write` |
@@ -269,13 +272,13 @@ request and response bodies are the management API's.
 | `GET /api-keys` (organization keys and members' user keys, never machine keys; filters `owner_type`, `user_id`, `resource_id`, `state`), `GET /api-keys/:key`, `GET /api-keys/options` ([API keys](#api-keys)) | `iam:org:api-keys:read` (`options`: `iam:org:api-keys:write`) |
 | `POST /api-keys` (organization key; a person only, never a setup bearer), `DELETE /api-keys/:key` (organization keys and members' user keys; 204) | `iam:org:api-keys:write` |
 | `GET /events` (`?action=` prefix) | `iam:org:audit:read` |
-| `GET /audit-logs`, `GET /audit-logs/export?format=ndjson\|csv` (the organization's [app audit log](../audit-logs.md#organization-administrators); `organization_id` is always the caller's) | `iam:org:audit:read` |
+| `GET /audit-logs`, `GET /audit-logs/export?format=ndjson\|csv` (the organization's [app audit log](../audit-logs.md#organization-administrators); `organization_id` is always the caller's), `GET /audit-logs/parties?role=actor\|target` (names to filter by) | `iam:org:audit:read` |
 | `GET /log-streams`, `GET /log-streams/:id`, `GET /log-streams/:id/deliveries` | `iam:org:audit:read` or `iam:org:log-streams:write` |
 | `POST /log-streams`, `PATCH`/`DELETE /log-streams/:id`, `POST /log-streams/:id/test`, `/enable`, `/rotate-secret`, `/deliveries/:delivery/retry` ([organization log streams](../platform/log-streams.md#organization-administrators): audit logs only; secrets shown once) | `iam:org:log-streams:write` (the built-in `org_owner` role has it; sessions issued before the upgrade get it at their next sign-in) |
 | `GET /branding`, `PUT /branding`, `DELETE /branding` ([organization branding](../applications/hosted-login.md#organization-branding): sign-in pages, invitation pages and emails) | `iam:org:read`, `iam:org:settings:write` |
 | `GET /password-policy`, `PUT /password-policy`, `DELETE /password-policy` ([requirements](../sign-in/password-policy.md) that only tighten the environment's) | `iam:org:read`, `iam:org:settings:write` |
 | `GET /resources` (owned), `GET /resource-grants` (`?resource_id=`), `GET /granted-resources` (received) | `iam:org:resources:read` |
-| `PUT /resource-grants` (`resource_id` owned, `organization_id`, `role_ids`), `DELETE /resource-grants/:grant` | `iam:org:resources:write` |
+| `PUT /resource-grants` (`resource_id` owned, `organization_id`, `role_ids`), `DELETE /resource-grants/:grant`, `GET /organization-lookup?domain=` (the other organization with that verified domain, `{"items": []}` when there is none) | `iam:org:resources:write` |
 
 ## Audit
 

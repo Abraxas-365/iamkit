@@ -117,6 +117,14 @@ type LoginClient struct {
 	Redirects        []string
 }
 
+// LoginClientView names a LoginClient by its application and resource, to
+// choose it from a list.
+type LoginClientView struct {
+	ID              identity.ClientID `json:"id" db:"id"`
+	ApplicationName string            `json:"application_name" db:"application_name"`
+	ResourceName    string            `json:"resource_name" db:"resource_name"`
+}
+
 // Target is where the browser goes: the client's sign-in endpoint with the
 // connection named (OIDC third-party initiated login: iss, plus
 // connection_id and organization_id) and, when the identity provider asked

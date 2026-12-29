@@ -70,6 +70,32 @@ func TestOrgAdminAuditLogs(t *testing.T) {
 	// Globex's administrators are not Acme's.
 	e.Must("GET", globexAdmin+"/audit-logs", alice, nil, 403)
 
+	// Parties: who acted, by name, only in the organization's own events.
+	e.DB.MustExec(`INSERT INTO audit_log_events (id, environment_id, organization_id, action, version, occurred_at, actor, targets)
+		SELECT gen_random_uuid(), $1, o.id, 'doc.sign', 1, now(), o.actor::jsonb, o.targets::jsonb FROM (VALUES
+			($2::uuid, '{"type":"user","id":"u-1","name":"Ana Old"}', '[{"type":"doc","id":"d-1","name":"Contract"},{"type":"folder","id":"f-1"}]'),
+			($2::uuid, '{"type":"user","id":"u-1","name":"Ana"}', '[{"type":"doc","id":"d-1","name":"Contract"}]'),
+			($3::uuid, '{"type":"user","id":"u-9","name":"Anabel"}', '[]')) AS o(id, actor, targets)`, e.EnvID, e.Org, globex)
+	parties := func(url, token string) []string { return ids(e.Must("GET", url, token, nil, 200), "id") }
+	if got := parties(admin+"/audit-logs/parties?role=actor&search=an&organization_id="+globex, alice); len(got) != 1 || got[0] != "u-1" {
+		t.Fatalf("own actors = %v", got)
+	}
+	if names := ids(e.Must("GET", admin+"/audit-logs/parties?role=actor", alice, nil, 200), "name"); len(names) != 1 || names[0] != "Ana" {
+		t.Fatalf("a renamed actor = %v, want its latest name once", names)
+	}
+	if got := parties(admin+"/audit-logs/parties?role=target", alice); len(got) != 2 {
+		t.Fatalf("targets = %v", got)
+	}
+	if got := parties(e.Base+"/audit-logs/events/parties?role=actor&search=ana", e.Owner); len(got) != 2 {
+		t.Fatalf("environment actors = %v", got)
+	}
+	if got := parties(e.Base+"/audit-logs/events/parties?role=actor&organization_id="+globex, e.Owner); len(got) != 2 {
+		t.Fatalf("one organization's actors = %v", got)
+	}
+	e.Must("GET", admin+"/audit-logs/parties", alice, nil, 400)
+	e.Must("GET", admin+"/audit-logs/parties?role=actor", malloryToken, nil, 403)
+	e.DB.MustExec(`BEGIN; SET LOCAL iamkit.audit_log_prune = 'on'; DELETE FROM audit_log_events WHERE action = 'doc.sign'; COMMIT`)
+
 	// Export: oldest first, NDJSON or CSV, own events only.
 	nd := e.Do("GET", admin+"/audit-logs/export", alice, nil)
 	if nd.Status != 200 {

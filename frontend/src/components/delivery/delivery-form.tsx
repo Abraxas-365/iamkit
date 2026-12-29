@@ -9,6 +9,7 @@ import type { DeliveryConfig, DeliveryDraft, Provider } from '@/lib/delivery'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { SearchSelect } from '@/components/ui/search-select'
 import { ConfirmDialog, ErrorState, RadioCards, selectClass } from '@/components/library/patterns'
 import { rich, t } from '@/lib/i18n'
 
@@ -185,18 +186,14 @@ function CopyFrom({ path, onCopy }: { path: string; onCopy: (c: DeliveryConfig) 
   }, [project, environment, path])
   if (envs.length === 0) return null
   return <div className="space-y-1">
-    <select aria-label={t('Copy from environment')} className={selectClass} value="" onChange={async e => {
-      const id = e.target.value
+    <SearchSelect aria-label={t('Copy from environment')} placeholder={t('Copy from environment…')} options={envs.map(e => ({ id: e.id, label: e.name }))} value="" onChange={async id => {
       if (!id) return
       setError('')
       try {
         onCopy(await api.get<DeliveryConfig>(`/environments/${id}/delivery`))
         toast.success(t('Settings copied. Enter the secret, then save.'))
       } catch (err) { setError(err instanceof ApiError && err.status === 404 ? t('That environment has no delivery settings.') : message(err)) }
-    }}>
-      <option value="">{t('Copy from environment…')}</option>
-      {envs.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
-    </select>
+    }} />
     {error && <p className="text-xs text-destructive">{error}</p>}
   </div>
 }

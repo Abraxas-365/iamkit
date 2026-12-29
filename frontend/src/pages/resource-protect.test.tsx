@@ -59,7 +59,7 @@ it('protects a resource as an MCP server with its audience as URL', async () => 
   const dialog = await screen.findByRole('dialog')
   expect(within(dialog).getByText('https://mcp.example/mcp')).toBeTruthy()
   // Only applications linked to the resource are offered.
-  await waitFor(() => expect((within(dialog).getByLabelText('Application') as HTMLSelectElement).value).toBe('app1'))
+  await waitFor(() => expect((within(dialog).getByLabelText('Application') as HTMLInputElement).value).toBe('Notes'))
   expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/applications?') && String(url).includes('resource_id=res1'))).toBe(true)
   const name = within(dialog).getByLabelText('Name')
   await userEvent.clear(name)

@@ -9,14 +9,14 @@ import { message } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PaginationBar } from '@/components/ui/pagination-bar'
-import { SearchSelect } from '@/components/ui/search-select'
+import { SearchSelect, type SearchItem } from '@/components/ui/search-select'
 import { ConfirmDialog, DataTable, FormDialog, ID, PageHeader, Status, type Field } from '@/components/library/patterns'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
-import { providerLabel, oauth2Options, samlOptions, ldapOptions, oidcGroupProviders, mappingRows, GroupMappingEditor, useOrganizationGroups, type GroupMappingRow } from './federation-connection-form'
+import { providerLabel, oauth2Options, samlOptions, ldapOptions, oidcGroupProviders, mappingRows, GroupMappingEditor, groupSource, loginClientOption, loginClientSource, type GroupMappingRow } from './federation-connection-form'
 import { formatDateTime, t } from '@/lib/i18n'
 
 export interface ConnectionDetail {
-  id: string; organization_id: string | null; name: string; issuer: string; client_id: string
+  id: string; organization_id: string | null; organization_name?: string; name: string; issuer: string; client_id: string
   provider?: string; options?: {
     tenant?: string; tenants?: string[]; domains?: string[]; team_id?: string; key_id?: string; base_url?: string; prompt?: string
     authorize_url?: string; token_url?: string; userinfo_url?: string; scopes?: string[]
@@ -80,6 +80,19 @@ export default function FederationDetailPage() {
       .catch(e => { setError(message(e)); setLoading(false) })
   }, [environment, connectionId, base, version])
 
+  // The client is stored by ID; people read its name.
+  const loginClientId = conn?.options?.idp_initiated_client_id
+  const [loginClient, setLoginClient] = useState('')
+  useEffect(() => {
+    setLoginClient('')
+    if (!loginClientId) return
+    const controller = new AbortController()
+    api.get<SearchItem>(`${base}/oauth-clients/${loginClientId}`, controller.signal)
+      .then(c => setLoginClient(loginClientOption(c).label))
+      .catch(() => { if (!controller.signal.aborted) setLoginClient(t('Unavailable')) })
+    return () => controller.abort()
+  }, [base, loginClientId])
+
   if (loading) return <div className="space-y-6">
     <Link to={backPath} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
       <ArrowLeft className="size-3.5" />{t('Back to sign-in providers')}
@@ -116,7 +129,7 @@ export default function FederationDetailPage() {
     {/* Connection info */}
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       <InfoCard label={t('Provider')} value={providerLabel(conn.provider ?? 'oidc')} />
-      <InfoCard label={t('Scope')} value={conn.organization_id ? `Organization ${conn.organization_id}` : 'Environment-wide'} mono={!!conn.organization_id} />
+      <InfoCard label={t('Scope')} value={conn.organization_id ? t('Organization {{name}}', { name: conn.organization_name || t('Unavailable') }) : t('Environment-wide')} />
       <InfoCard label={conn.saml ? t('IdP entity ID') : conn.provider === 'ldap' ? t('Directory') : t('Issuer')} value={conn.issuer + (conn.options?.start_tls ? ' (StartTLS)' : '')} mono />
       {conn.provider === 'ldap' ? <>
         <InfoCard label={t('User base DN')} value={conn.options?.user_base_dn ?? ''} mono />
@@ -130,7 +143,7 @@ export default function FederationDetailPage() {
         <InfoCard label={t('SP metadata URL')} value={conn.saml.metadata_url} mono />
         <InfoCard label={t('IdP metadata')} value={conn.options?.metadata_url || t('Pasted XML')} mono={!!conn.options?.metadata_url} />
         <InfoCard label={t('NameID / attributes')} value={`${conn.options?.name_id_format || t('unspecified')}` + (conn.options?.attributes ? ' · ' + Object.entries(conn.options.attributes).map(([k, name]) => `${k} ← ${name}`).join(', ') : '') + (conn.options?.sign_requests ? t(' · signed requests') : '') + (conn.options?.single_logout ? t(' · single logout') : '')} mono />
-        <InfoCard label={t('IdP-initiated client')} value={conn.options?.idp_initiated_client_id || t('None (IdP-initiated sign-in refused)')} mono={!!conn.options?.idp_initiated_client_id} />
+        <InfoCard label={t('IdP-initiated client')} value={!conn.options?.idp_initiated_client_id ? t('None (IdP-initiated sign-in refused)') : loginClient || t('Loading…')} />
       </> : <InfoCard label={conn.provider === 'apple' ? t('Services ID') : t('Client ID')} value={conn.client_id} mono />}
       {conn.provider === 'microsoft' && conn.options?.tenant && <InfoCard label={t('Accounts')} value={(tenants[conn.options.tenant] ?? t('Tenant {{tenant}}', { tenant: conn.options.tenant })) + (conn.options.tenants?.length ? ' · ' + t('only {{count}} allowed tenants', { count: conn.options.tenants.length }) : '')} />}
       {conn.provider === 'apple' && <InfoCard label={t('Apple team / key')} value={`${conn.options?.team_id ?? ''} / ${conn.options?.key_id ?? ''}`} mono />}
@@ -258,7 +271,7 @@ export function editFields(conn: ConnectionDetail, base: string): Field[] {
       { name: 'attr_groups', label: t('Groups attribute'), optional: true, value: o.attributes?.groups ?? '', hint: t('Multi-valued attribute with the user\'s groups. Empty tries groups, memberOf and the Microsoft groups claim.') },
       { name: 'sign_requests', label: t('Sign authentication requests'), type: 'checkbox', value: !!o.sign_requests },
       { name: 'single_logout', label: t('Single logout'), type: 'checkbox', value: !!o.single_logout },
-      { name: 'idp_initiated_client_id', label: t('IdP-initiated sign-in client'), optional: true, value: o.idp_initiated_client_id ?? '', hint: t('OAuth client ID with an initiate login URI. Empty refuses IdP-initiated responses.') },
+      { name: 'idp_initiated_client_id', label: t('IdP-initiated sign-in client'), type: 'select', optional: true, value: o.idp_initiated_client_id ?? '', source: { ...loginClientSource(base, conn.organization_id ?? ''), placeholder: t('Search applications…') }, hint: t('An OAuth client with an initiate login URI. Empty refuses IdP-initiated responses.') },
     )
   } else if (conn.provider === 'ldap') {
     const o = conn.options ?? {}
@@ -402,7 +415,7 @@ function GroupMappingDialog({ base, conn, onClose, onSaved }: { base: string; co
   const [rows, setRows] = useState<GroupMappingRow[]>(conn.group_mappings ?? [])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const groups = useOrganizationGroups(base, conn.organization_id ?? '')
+  const groups = groupSource(base, conn.organization_id ?? '')
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose() }}>
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
       <DialogTitle className="text-base font-semibold">{t('Group mapping')}</DialogTitle>

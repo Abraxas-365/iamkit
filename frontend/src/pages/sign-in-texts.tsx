@@ -10,6 +10,7 @@ import { localeLabel, type Locale } from '@/lib/delivery'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
+import { SearchSelect, type SearchItem } from '@/components/ui/search-select'
 import { BackLink, ConfirmDialog, ErrorState, PageHeader, selectClass } from '@/components/library/patterns'
 import { UnsavedChangesGuard } from '@/components/library/unsaved-changes'
 import { clientName, PreviewFrame } from '@/components/library/preview-frame'
@@ -18,6 +19,12 @@ import { t } from '@/lib/i18n'
 export interface TextKey { key: string; default: string; placeholders: string[]; max_length: number }
 export interface TextSet { client_id?: string; organization_id?: string; locale: string; texts: Record<string, string>; updated_at?: string }
 interface Option { id: string; name: string }
+interface HostedClient { id: string; application_name: string; resource_name: string; hosted_login: boolean }
+
+// scopeOption names a client or an organization the texts can be for.
+const scopeOption = (item: SearchItem) => item.kind === 'client'
+  ? { id: `client:${item.id}`, label: clientName(item as unknown as HostedClient) || t('Client'), hint: t('OAuth client') }
+  : { id: `organization:${item.id}`, label: String(item.name || t('Organization')), hint: t('Organization') }
 
 // scopePath is the API path of a scope's texts: '' (environment),
 // 'client:<id>' or 'organization:<id>'.
@@ -111,13 +118,19 @@ export default function SignInTextsPage() {
     {header}
     <UnsavedChangesGuard when={changed} />
     <div className="flex flex-wrap items-end gap-3">
-      <label className="space-y-1 text-sm font-medium">{t('For')}
-        <select aria-label={t('Texts for')} className={cn(selectClass, 'block w-64')} value={scope} disabled={changed} onChange={e => setScope(e.target.value)}>
-          <option value="">{t('Environment (every page)')}</option>
-          {clients.length > 0 && <optgroup label={t('OAuth clients')}>{clients.map(c => <option key={c.id} value={`client:${c.id}`}>{c.name}</option>)}</optgroup>}
-          {organizations.length > 0 && <optgroup label={t('Organizations')}>{organizations.map(o => <option key={o.id} value={`organization:${o.id}`}>{o.name}</option>)}</optgroup>}
-        </select>
-      </label>
+      <div className="w-64 space-y-1 text-sm font-medium">
+        <label htmlFor="texts-scope">{t('For')}</label>
+        <SearchSelect id="texts-scope" aria-label={t('Texts for')} placeholder={t('Environment (every page)')} value={scope} disabled={changed} onChange={setScope} mapItem={scopeOption}
+          load={async (search, signal) => {
+            const q = new URLSearchParams({ limit: '100', ...(search && { search }) })
+            const [c, o] = await Promise.all([api.list<HostedClient>(`${base}/oauth-clients?${q}`, signal), api.list<Option>(`${base}/organizations?${q}`, signal)])
+            return [...c.data.filter(x => x.hosted_login).map(x => ({ ...x, kind: 'client' })), ...o.data.map(x => ({ ...x, kind: 'organization' }))]
+          }}
+          resolve={async (value, signal) => {
+            const [kind, id] = value.split(':')
+            return { ...await api.get<object>(`${base}/${kind === 'client' ? 'oauth-clients' : 'organizations'}/${id}`, signal), kind }
+          }} />
+      </div>
       <label className="space-y-1 text-sm font-medium">{t('Language')}
         <select aria-label={t('Language')} className={cn(selectClass, 'block w-40')} value={locale} disabled={changed} onChange={e => setLocale(e.target.value)}>
           {(locales.length ? locales : [{ id: 'en', name: 'English' }]).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}

@@ -267,6 +267,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/environments/{environment}/audit-logs/events/parties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Parties lists who acted (role=actor) or what was acted on (role=target) in the newest 10,000 events, to choose a filter by name. */
+        get: operations["getApiEnvironmentsbyEnvironmentAuditLogsEventsParties"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/environments/{environment}/audit-logs/events/{id}": {
         parameters: {
             query?: never;
@@ -895,6 +912,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/environments/{environment}/organizations/{organization}/admin/audit-logs/parties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** auditLogParties lists who acted (role=actor) or what was acted on (role=target) in the organization's recent events. */
+        get: operations["getApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminAuditLogsParties"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/environments/{environment}/organizations/{organization}/admin/branding": {
         parameters: {
             query?: never;
@@ -1270,6 +1304,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/environments/{environment}/organizations/{organization}/admin/login-clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** loginClients lists the OAuth clients the organization's SAML connections can send IdP-initiated sign-ins to. */
+        get: operations["getApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminLoginClients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/environments/{environment}/organizations/{organization}/admin/members": {
         parameters: {
             query?: never;
@@ -1310,6 +1361,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["getApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminMembersbyUserRoles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/environments/{environment}/organizations/{organization}/admin/organization-lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** organizationLookup finds the organization that verified a domain, to share a resource with it. */
+        get: operations["getApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminOrganizationLookup"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4611,6 +4679,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/management/v1/environments/{environment}/audit-logs/events/parties": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Parties lists who acted (role=actor) or what was acted on (role=target) in the newest 10,000 events, to choose a filter by name. */
+        get: operations["getManagementEnvironmentsbyEnvironmentAuditLogsEventsParties"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/management/v1/environments/{environment}/audit-logs/events/{id}": {
         parameters: {
             query?: never;
@@ -4904,6 +4989,23 @@ export interface paths {
         get: operations["getManagementEnvironmentsbyEnvironmentFederationConnections"];
         put?: never;
         post: operations["postManagementEnvironmentsbyEnvironmentFederationConnections"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/management/v1/environments/{environment}/federation-connections/login-clients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** loginClients lists the OAuth clients an IdP-initiated sign-in of an organization can go to (options.idp_initiated_client_id). */
+        get: operations["getManagementEnvironmentsbyEnvironmentFederationConnectionsLoginClients"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9617,6 +9719,12 @@ export interface components {
             dir: string;
             name: string;
         };
+        LoginClientView: {
+            application_name: string;
+            /** @description UUID (empty when unset) */
+            id: string;
+            resource_name: string;
+        };
         LoginOptions: {
             password: boolean;
             password_mode: string;
@@ -9862,6 +9970,11 @@ export interface components {
             mfa_required: boolean;
             name: string;
         };
+        OrganizationRef: {
+            /** @description UUID (empty when unset) */
+            id: string;
+            name: string;
+        };
         OrganizationSettings: {
             accent_color: string | null;
             display_name: string | null;
@@ -9993,6 +10106,10 @@ export interface components {
         };
         PaginatedKey: {
             items: components["schemas"]["Key"][] | null;
+            page: components["schemas"]["Page"];
+        };
+        PaginatedLoginClientView: {
+            items: components["schemas"]["LoginClientView"][] | null;
             page: components["schemas"]["Page"];
         };
         PaginatedLogoutDelivery: {
@@ -10435,6 +10552,8 @@ export interface components {
         };
         ReplayInput: {
             from?: number;
+            /** Format: date-time */
+            since?: string | null;
         };
         Report: {
             days: components["schemas"]["Day"][] | null;
@@ -12458,6 +12577,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiEnvironmentsbyEnvironmentAuditLogsEventsParties: {
+        parameters: {
+            query?: {
+                limit?: number;
+                organization_id?: string;
+                role?: string;
+                search?: string;
+            };
+            header?: never;
+            path: {
+                environment: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Party"][] | null;
+                    };
+                };
             };
             /** @description Client error */
             "4XX": {
@@ -15113,6 +15280,54 @@ export interface operations {
             };
         };
     };
+    getApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminAuditLogsParties: {
+        parameters: {
+            query?: {
+                limit?: number;
+                role?: string;
+                search?: string;
+            };
+            header?: never;
+            path: {
+                environment: string;
+                organization: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Party"][] | null;
+                    };
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminBranding: {
         parameters: {
             query?: never;
@@ -16582,6 +16797,52 @@ export interface operations {
             };
         };
     };
+    getApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminLoginClients: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                search?: string;
+            };
+            header?: never;
+            path: {
+                environment: string;
+                organization: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedLoginClientView"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminMembers: {
         parameters: {
             query?: {
@@ -16735,6 +16996,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedRoleAssignmentView"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminOrganizationLookup: {
+        parameters: {
+            query?: {
+                domain?: string;
+            };
+            header?: never;
+            path: {
+                environment: string;
+                organization: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["OrganizationRef"][] | null;
+                    };
                 };
             };
             /** @description Client error */
@@ -29582,6 +29889,54 @@ export interface operations {
             };
         };
     };
+    getManagementEnvironmentsbyEnvironmentAuditLogsEventsParties: {
+        parameters: {
+            query?: {
+                limit?: number;
+                organization_id?: string;
+                role?: string;
+                search?: string;
+            };
+            header?: never;
+            path: {
+                environment: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Party"][] | null;
+                    };
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getManagementEnvironmentsbyEnvironmentAuditLogsEventsbyId: {
         parameters: {
             query?: never;
@@ -30829,6 +31184,52 @@ export interface operations {
                         /** @description UUID (empty when unset) */
                         id: string;
                     };
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getManagementEnvironmentsbyEnvironmentFederationConnectionsLoginClients: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+                organization_id?: string;
+                search?: string;
+            };
+            header?: never;
+            path: {
+                environment: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedLoginClientView"];
                 };
             };
             /** @description Client error */

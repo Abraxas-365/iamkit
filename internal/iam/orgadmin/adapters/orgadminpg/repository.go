@@ -153,6 +153,20 @@ func (r *Repository) Owners(ctx context.Context, environment identity.Environmen
 	return out, failure(err)
 }
 
+func (r *Repository) OrganizationByDomain(ctx context.Context, environment identity.EnvironmentID, domain string) (*orgadmin.OrganizationRef, error) {
+	var out orgadmin.OrganizationRef
+	err := r.db.GetContext(ctx, &out, `SELECT o.id, o.name FROM organization_domains d
+		JOIN organizations o ON o.id=d.organization_id AND o.environment_id=d.environment_id AND o.active
+		WHERE d.environment_id=$1 AND d.domain=$2 AND d.verified_at IS NOT NULL`, environment, domain)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, failure(err)
+	}
+	return &out, nil
+}
+
 // Member reports whether the user is a person in the organization: machine
 // users are operators' credentials and stay invisible to organization
 // administrators.

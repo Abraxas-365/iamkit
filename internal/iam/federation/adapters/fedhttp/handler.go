@@ -78,6 +78,7 @@ func env(c *fiber.Ctx) identity.EnvironmentID {
 func (h *Handler) Register(e fiber.Router) {
 	e.Post("/federation-connections", h.create)
 	e.Get("/federation-connections", h.list)
+	e.Get("/federation-connections/login-clients", h.loginClients)
 	e.Get("/federation-connections/:id", h.find)
 	e.Patch("/federation-connections/:id", h.update)
 	e.Get("/federation-connections/:id/identities", h.identities)
@@ -86,6 +87,21 @@ func (h *Handler) Register(e fiber.Router) {
 	e.Post("/federation-connections/:id/test", h.test)
 	e.Post("/external-identities", h.link)
 	e.Delete("/external-identities/:connection/:user", h.unlink)
+}
+
+// loginClients lists the OAuth clients an IdP-initiated sign-in of an
+// organization can go to (options.idp_initiated_client_id). Query:
+// organization_id (required), search, limit, offset.
+func (h *Handler) loginClients(c *fiber.Ctx) error {
+	organization, err := identity.ParseOrganizationID(c.Query("organization_id"))
+	if err != nil {
+		return errx.Validation("organization_id must be a valid UUID")
+	}
+	out, err := h.queries.LoginClients(c.UserContext(), env(c), organization, httpx.PaginationFromCtx(c))
+	if err != nil {
+		return err
+	}
+	return c.JSON(out)
 }
 func (h *Handler) mutation(c *fiber.Ctx) federation.Mutation {
 	return federation.Mutation{Environment: env(c), Actor: h.actor(c), Action: c.Method(), Target: c.Path()}

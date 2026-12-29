@@ -7,7 +7,8 @@ import { useList } from '@/hooks/use-list'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { DetailSection, ErrorState, selectClass } from '@/components/library/patterns'
+import { SearchSelect } from '@/components/ui/search-select'
+import { DetailSection, ErrorState } from '@/components/library/patterns'
 import { rich, t } from '@/lib/i18n'
 
 const DAY = 86400
@@ -76,9 +77,7 @@ export function ProtectDialog({ base, resource, onClose, onCreated }: { base: st
         <label htmlFor={`${id}-application`} className="text-sm font-medium">{t('Application')}</label>
         {applications.error ? <ErrorState error={applications.error} retry={applications.reload} /> :
           none ? <p className="text-xs text-muted-foreground">{rich('No application uses this resource yet. Link it to one in {{link}} first.', { link: <Link className="underline" to={`/projects/${project}/environments/${environment}/applications`}>{t('Applications')}</Link> })}</p> :
-            <select id={`${id}-application`} className={selectClass} value={chosen} disabled={busy || applications.loading} onChange={e => setApplication(e.target.value)}>
-              {applications.data.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}
-            </select>}
+            <SearchSelect id={`${id}-application`} path={`${base}/applications`} params={{ resource_id: resource.id }} required value={chosen} selectedLabel={applications.data.find(a => a.id === chosen)?.name} disabled={busy || applications.loading} placeholder={t('Search applications…')} onChange={setApplication} />}
       </div>
       <div className="space-y-1.5">
         <label htmlFor={`${id}-name`} className="text-sm font-medium">{t('Name')}</label>

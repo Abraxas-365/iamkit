@@ -108,11 +108,10 @@ it('creates an organization key limited to the resource allowlist and shows the 
   await waitFor(() => expect((box as HTMLInputElement).disabled).toBe(false))
   await u.click(box)
   fireEvent.mouseDown(await screen.findByText('Acme', { selector: 'li > span' }))
-  const resourceSelect = within(dialog).getByLabelText('Resource')
-  await waitFor(() => expect(within(resourceSelect).getByRole('option', { name: 'Billing API' })).toBeTruthy())
-  // Resources whose allowlist for organization keys is empty are not offered.
-  expect(within(resourceSelect).queryByRole('option', { name: 'Plain API' })).toBeNull()
-  await u.selectOptions(resourceSelect, 'r1')
+  await u.click(within(dialog).getByLabelText('Resource'))
+  // Resources whose allowlist for organization keys is empty cannot be chosen.
+  expect((await screen.findByRole('option', { name: /Plain API/ })).getAttribute('aria-disabled')).toBe('true')
+  await u.click(screen.getByRole('option', { name: 'Billing API' }))
   await u.click(within(dialog).getByLabelText('billing:write'))
   const expiry = within(dialog).getByLabelText<HTMLSelectElement>('Expires in')
   expect(expiry.value).toBe('2160h')

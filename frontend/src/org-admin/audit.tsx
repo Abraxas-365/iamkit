@@ -16,6 +16,7 @@ export function AuditLogsPage() {
   const { client } = useAdmin()
   const transport = useMemo<AuditTransport>(() => ({
     list: (params, signal) => client.get<AuditPage>(`/audit-logs${params.size ? `?${params}` : ''}`, signal),
+    parties: (params, signal) => client.get(`/audit-logs/parties?${params}`, signal),
     // The export needs the bearer token, so it is fetched and saved here.
     save: async (format: ExportFormat, params) => {
       const p = new URLSearchParams(params); p.set('format', format)

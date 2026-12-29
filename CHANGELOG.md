@@ -4,6 +4,20 @@ Changes that can affect existing deployments, newest first. Each entry lists
 its **incompatible changes** first: what behaved differently before, and what
 to do about it.
 
+## Unreleased — Pick by name, never by ID
+
+### Added
+
+- Every field of the console and the organization admin portal that names an
+  IAMKit entity is now a searchable list; none asks for an ID.
+- `POST …/webhooks/:id/replay` takes `since` (a timestamp) as an alternative to
+  `from` (an event id); sending both is refused.
+- `GET …/audit-logs/events/parties`, `GET …/federation-connections/login-clients`
+  and, for organization administrators, `GET …/admin/audit-logs/parties`,
+  `/admin/login-clients` and `/admin/organization-lookup?domain=` (the exact
+  verified domain of another organization) list what those fields offer.
+- `GET …/protected-resources` honors `search` (name or URL).
+
 ## Unreleased — Organization administrators read profile claims only
 
 ### Incompatible changes

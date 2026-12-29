@@ -5,6 +5,7 @@ package orgadminsvc
 
 import (
 	"context"
+	"strings"
 
 	"github.com/Abraxas-365/iamkit/internal/errx"
 	"github.com/Abraxas-365/iamkit/internal/iam/apikey"
@@ -445,6 +446,26 @@ func (s *Service) GrantedResources(ctx context.Context, p orgadmin.Principal, pa
 	return s.d.ResourceGrantViews.ListResourceGrants(ctx, p.Environment, authorization.ResourceGrantFilter{Organization: p.Organization}, page)
 }
 
+// OrganizationByDomain answers only for a whole domain: a partial match
+// would let one customer list the others.
+func (s *Service) OrganizationByDomain(ctx context.Context, p orgadmin.Principal, domain string) ([]orgadmin.OrganizationRef, error) {
+	if err := p.Require(authorization.PermOrgResourcesWrite); err != nil {
+		return nil, err
+	}
+	out := []orgadmin.OrganizationRef{}
+	if domain = strings.ToLower(strings.TrimSpace(domain)); domain == "" {
+		return out, nil
+	}
+	found, err := s.d.Repository.OrganizationByDomain(ctx, p.Environment, domain)
+	if err != nil {
+		return nil, err
+	}
+	if found != nil && found.ID != p.Organization {
+		out = append(out, *found)
+	}
+	return out, nil
+}
+
 // owned finds a resource the organization owns; others are 404.
 func (s *Service) owned(ctx context.Context, p orgadmin.Principal, id identity.ResourceID) error {
 	if err := p.Require(authorization.PermOrgResourcesWrite); err != nil {
@@ -605,6 +626,13 @@ func (s *Service) Connection(ctx context.Context, p orgadmin.Principal, id ident
 		return federation.ConnectionDetail{}, err
 	}
 	return s.connection(ctx, p, id)
+}
+
+func (s *Service) LoginClients(ctx context.Context, p orgadmin.Principal, page query.Pagination) (query.Paginated[federation.LoginClientView], error) {
+	if err := p.Require(authorization.PermOrgSSOWrite); err != nil {
+		return query.Paginated[federation.LoginClientView]{}, err
+	}
+	return s.d.ConnectionViews.LoginClients(ctx, p.Environment, p.Organization, page)
 }
 
 // connection finds the organization's connection; others are NotFound.

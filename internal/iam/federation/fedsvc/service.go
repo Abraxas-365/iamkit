@@ -320,6 +320,9 @@ func (s *Service) Identities(ctx context.Context, environment identity.Environme
 	}
 	return s.repository.Identities(ctx, environment, connectionID, page)
 }
+func (s *Service) LoginClients(ctx context.Context, environment identity.EnvironmentID, organization identity.OrganizationID, page query.Pagination) (query.Paginated[federation.LoginClientView], error) {
+	return s.repository.LoginClients(ctx, environment, organization, page)
+}
 
 // Discover routes an email by its domain alone, never by whether an account
 // exists, so it cannot be used to enumerate users.

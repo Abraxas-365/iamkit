@@ -26,7 +26,6 @@ interface GroupRoleAssignment {
   resource_id: string; resource_name: string
   role_id: string; role_name: string
 }
-interface Named { id: string; name: string; active?: boolean }
 
 interface Filters { role: string; organization: string; user: string; resource: string }
 const emptyFilters: Filters = { role: '', organization: '', user: '', resource: '' }
@@ -47,11 +46,6 @@ export default function RoleAssignmentsPage() {
 
   const show = (next: AssignTarget) => setParams(p => { if (next === 'group') p.set('type', 'groups'); else p.delete('type'); return p }, { replace: true })
   const updateFilter = useCallback((patch: Partial<Filters>) => setFilters(f => ({ ...f, ...patch })), [])
-
-  // Filter options — small enumerable sets, loaded once.
-  const roles = usePaginatedList<Named>(`${base}/roles`, { limit: 100 })
-  const orgs = usePaginatedList<Named>(`${base}/organizations`, { limit: 100 })
-  const resources = usePaginatedList<Named>(`${base}/resources`, { limit: 100 })
 
   return <div className="space-y-6">
     <div className="space-y-3">
@@ -81,10 +75,10 @@ export default function RoleAssignmentsPage() {
     </div>
 
     <div className="flex flex-wrap items-center gap-2">
-      <FilterSelect label={t('Role')} all={t('All roles')} value={filters.role} options={roles.data.map(r => [r.id, r.name])} onChange={v => updateFilter({ role: v })} />
-      <FilterSelect label={t('Organization')} all={t('All organizations')} value={filters.organization} options={orgs.data.map(o => [o.id, o.name])} onChange={v => updateFilter({ organization: v })} />
-      <FilterSelect label={t('Resource')} all={t('All resources')} value={filters.resource} options={resources.data.map(r => [r.id, r.name])} onChange={v => updateFilter({ resource: v })} />
-      {type === 'user' && <UserFilter base={base} value={filters.user} onChange={v => updateFilter({ user: v })} />}
+      <Filter label={t('Role')} all={t('All roles')} path={`${base}/roles`} value={filters.role} onChange={v => updateFilter({ role: v })} />
+      <Filter label={t('Organization')} all={t('All organizations')} path={`${base}/organizations`} value={filters.organization} onChange={v => updateFilter({ organization: v })} />
+      <Filter label={t('Resource')} all={t('All resources')} path={`${base}/resources`} value={filters.resource} onChange={v => updateFilter({ resource: v })} />
+      {type === 'user' && <Filter label={t('User')} all={t('All users')} path={`${base}/users`} value={filters.user} onChange={v => updateFilter({ user: v })} />}
     </div>
 
     <div id="assignments-panel" role="tabpanel" aria-labelledby={`assignments-tab-${type}`}>
@@ -99,20 +93,12 @@ export default function RoleAssignmentsPage() {
 
 const tabs = [['user', t('Users')], ['group', t('Groups')]] as const
 
-/** UserFilter narrows by one user, searched on the server (any number of users). */
-function UserFilter({ base, value, onChange }: { base: string; value: string; onChange: (v: string) => void }) {
-  // Clearing remounts the combobox so it forgets its selection.
-  const [reset, setReset] = useState(0)
-  const cleared = useRef(value)
-  useEffect(() => { if (!value && cleared.current) setReset(r => r + 1); cleared.current = value }, [value])
-  return <div className="flex items-center gap-1">
-    <label htmlFor="filter-user" className="sr-only">{t('Filter by user')}</label>
-    <div className="w-56"><SearchSelect key={reset} id="filter-user" name="user_filter" path={`${base}/users`} placeholder={t('All users')} mapItem={user} onChange={onChange} /></div>
-    {value && <Button variant="ghost" size="icon" className="size-7" aria-label={t('Clear user filter')} onClick={() => onChange('')}><X className="size-3.5" /></Button>}
-  </div>
+/** Filter narrows by one entity, searched on the server (any number of them). */
+function Filter({ label, all, path, value, onChange }: { label: string; all: string; path: string; value: string; onChange: (v: string) => void }) {
+  return <div className="w-48"><SearchSelect aria-label={t('Filter by {{label}}', { label })} path={path} placeholder={all} mapItem={option} value={value} onChange={onChange} /></div>
 }
 
-const user = (item: Record<string, unknown>) => ({ id: String(item.id), label: String(item.name || item.email), inactive: item.active === false })
+const option = (item: Record<string, unknown>) => ({ id: String(item.id), label: String(item.name || item.email), inactive: item.active === false })
 
 /** useReloadOn reloads list whenever version changes after mount, keeping its
  * search and page (a remount would reset them). */
@@ -203,16 +189,4 @@ function Toolbar({ list, filtered, clear, placeholder }: { list: Parameters<type
     <div className="min-w-0 flex-1"><PaginationBar state={list} noun="assignments" placeholder={placeholder} /></div>
     {filtered && <Button variant="ghost" size="sm" onClick={clear}><X className="size-3.5" /> {t('Clear filters')}</Button>}
   </div>
-}
-
-function FilterSelect({ label, all, value, options, onChange }: { label: string; all: string; value: string; options: [string, string][]; onChange: (v: string) => void }) {
-  return <select
-    aria-label={t('Filter by {{label}}', { label })}
-    value={value}
-    onChange={e => onChange(e.target.value)}
-    className="h-8 rounded-lg border border-input bg-transparent px-2 text-sm text-foreground outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-  >
-    <option value="">{all}</option>
-    {options.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-  </select>
 }

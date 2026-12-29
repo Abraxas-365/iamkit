@@ -361,6 +361,31 @@ func (f Filter) Validate() error {
 	return nil
 }
 
+// PartyWindow is how many of the newest events Parties reads, so listing
+// them costs the same however long the log is.
+const PartyWindow = 10000
+
+// Roles a party has in an event.
+const (
+	RoleActor  = "actor"
+	RoleTarget = "target"
+)
+
+// PartyFilter chooses the parties to list: the actors or the targets, of
+// one organization when set, whose name, type or ID contains Search.
+type PartyFilter struct {
+	Organization identity.OrganizationID
+	Role         string
+	Search       string
+}
+
+func (f PartyFilter) Validate() error {
+	if f.Role != RoleActor && f.Role != RoleTarget {
+		return errx.Validation("role must be actor or target")
+	}
+	return plainText("search", f.Search, MaxFieldLength, false)
+}
+
 // Page is one page of the log. Next is the cursor for the following page:
 // with After, pass it as after (the newest seq returned, or the cursor
 // itself when nothing new arrived); without After, pass it as before (the

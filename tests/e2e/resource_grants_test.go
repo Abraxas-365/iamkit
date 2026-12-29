@@ -84,6 +84,23 @@ func TestResourceGrants(t *testing.T) {
 	vicAdmin := e.orgAdminToken(vendor, "vic@example.com")
 	acme := "/api/v1/environments/" + e.EnvID + "/organizations/" + e.Org + "/admin"
 	vend := "/api/v1/environments/" + e.EnvID + "/organizations/" + vendor + "/admin"
+
+	// Vic finds Acme by a domain it verified, and by nothing less.
+	domains := e.Base + "/organizations/" + e.Org + "/domains"
+	domain := e.ID("POST", domains, fiber.Map{"domain": "acme.example"})
+	lookup := func(q string) []string {
+		return ids(e.Must("GET", vend+"/organization-lookup?domain="+q, vicAdmin, nil, 200), "id")
+	}
+	if got := lookup("acme.example"); len(got) != 0 {
+		t.Fatalf("unverified domain found %v", got)
+	}
+	e.Must("POST", domains+"/"+domain+"/force-verify", e.Owner, nil, 200)
+	if got := lookup("Acme.example"); len(got) != 1 || got[0] != e.Org {
+		t.Fatalf("lookup = %v, want %s", got, e.Org)
+	}
+	if got := lookup("acme"); len(got) != 0 {
+		t.Fatalf("partial domain found %v", got)
+	}
 	if roles := ids(e.Must("GET", acme+"/roles", aliceAdmin, nil, 200), "id"); contains(roles, reader) || contains(roles, writer) {
 		t.Fatalf("ungranted roles offered: %v", roles)
 	}

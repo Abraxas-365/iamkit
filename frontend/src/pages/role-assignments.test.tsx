@@ -138,13 +138,13 @@ it('filters by a user found by search, and clears it', async () => {
   const user = userEvent.setup()
   open(`${envBase}/role-assignments`)
   await screen.findByText('jane@example.com')
-  await user.click(screen.getByLabelText('Filter by user'))
+  await user.click(screen.getByLabelText('Filter by User'))
   await user.click(await option('Jane'))
   await waitFor(() => expect(fetchMock.mock.calls.map(([url]) => String(url)).some(url => url.includes('/role-assignments?') && url.includes('user_id=u1'))).toBe(true))
   const users = fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url.includes(`${env}/users?`))
   expect(users.every(url => url.includes('limit=25'))).toBe(true)
-  await user.click(screen.getByRole('button', { name: 'Clear user filter' }))
-  expect(screen.queryByRole('button', { name: 'Clear user filter' })).toBeNull()
+  await user.click(screen.getByRole('button', { name: 'Clear selection: Jane' }))
+  expect(screen.queryByRole('button', { name: 'Clear selection: Jane' })).toBeNull()
 })
 
 it('keeps the search after assigning a role', async () => {

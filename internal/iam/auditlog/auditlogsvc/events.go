@@ -230,6 +230,14 @@ func (s *Events) Find(ctx context.Context, environment identity.EnvironmentID, i
 	return s.repository.Find(ctx, environment, id)
 }
 
+func (s *Events) Parties(ctx context.Context, environment identity.EnvironmentID, filter auditlog.PartyFilter, limit int) ([]auditlog.Party, error) {
+	filter.Search = strings.TrimSpace(filter.Search)
+	if err := filter.Validate(); err != nil {
+		return nil, err
+	}
+	return s.repository.Parties(ctx, environment, filter, auditlog.Limit(limit))
+}
+
 func (s *Events) Export(ctx context.Context, environment identity.EnvironmentID, filter auditlog.Filter, write func(auditlog.Event) error) error {
 	if filter.Before != 0 {
 		return errx.Validation("export reads forward: use after, not before")

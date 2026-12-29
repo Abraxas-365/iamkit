@@ -107,7 +107,7 @@ only) and `/api/v1/environments/:environment` (`iam:webhooks:read` to read,
 | `DELETE /webhooks/:id` | Delete it and its pending deliveries |
 | `POST /webhooks/:id/rotate-secret` | New secret → `{"id", "secret"}` |
 | `POST /webhooks/:id/test` | Send a `webhook.test` event now → `{"delivered", "status", "error"}` (not queued) |
-| `POST /webhooks/:id/replay` | `{"from": <event id>}` queues the matching events from that id again (at most 10,000) → `202 {"queued"}` |
+| `POST /webhooks/:id/replay` | `{"since": <RFC 3339>}` or `{"from": <event id>}` (one of them) queues the matching events from there on again (at most 10,000) → `202 {"queued"}` |
 | `GET /webhooks/:id/deliveries` | Paginated delivery log, newest first; `status` = `pending`, `delivered` or `failed` |
 | `POST /webhooks/:id/deliveries/:delivery/retry` | Queue a failed delivery again → `202` |
 

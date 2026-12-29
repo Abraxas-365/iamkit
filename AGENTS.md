@@ -889,6 +889,20 @@ depend only on `identity`, `query`, `errx`, `cache`, and stdlib.
 
 ---
 
+## Console and portal forms
+
+- **People never type, paste or read an ID to fill a field.** Every IAMKit
+  entity is picked by name with `SearchSelect`
+  (`frontend/src/components/ui/search-select.tsx`; `type: 'select'` in a
+  `FormDialog`), which searches on the server: `path` for the management API,
+  `portalSource` (`frontend/src/org-admin/source.ts`) for the `/admin` routes,
+  `options` for a list already in memory. No native `<select>` of entities, no
+  `limit=100` lists. If the API cannot list what a field needs, add the endpoint
+  (e.g. `…/federation-connections/login-clients`, `…/audit-logs/events/parties`).
+- IDs may be shown to copy, never as a field's value. The only typed ones are
+  those other systems issue (an IdP's client ID, tenant, SCIM `externalId`…).
+- `frontend/src/no-id-inputs.test.ts` enforces it and lists those exceptions.
+
 ## Documentation website
 
 - `docs/**/*.md` is the single source for GitHub and the Astro/Starlight site;

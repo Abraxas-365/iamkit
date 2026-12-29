@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { AuthProvider } from '../lib/auth'
@@ -93,9 +93,9 @@ it('tests, rotates, replays and retries on the detail page', async () => {
   await u.click(screen.getByRole('button', { name: 'I have saved the secret' }))
 
   await u.click(screen.getByRole('button', { name: /Replay events/ }))
-  await u.type(screen.getByLabelText('From event id'), '10')
+  fireEvent.change(screen.getByLabelText('Events since'), { target: { value: '2026-01-02T03:04' } })
   await u.click(screen.getByRole('button', { name: 'Replay' }))
-  await waitFor(() => expect(calls.at(-1)).toEqual({ method: 'POST', path: `${env}/webhooks/s2/replay`, body: { from: 10 } }))
+  await waitFor(() => expect(calls.at(-1)).toEqual({ method: 'POST', path: `${env}/webhooks/s2/replay`, body: { since: new Date('2026-01-02T03:04').toISOString() } }))
 
   await u.click(screen.getByRole('button', { name: 'Actions for delivery 2' }))
   await u.click(await screen.findByRole('menuitem', { name: 'Retry delivery' }))

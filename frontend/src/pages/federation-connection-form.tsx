@@ -5,10 +5,10 @@ import { message } from '@/lib/utils'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { SearchSelect } from '@/components/ui/search-select'
+import { SearchSelect, type SearchItem, type SearchSource } from '@/components/ui/search-select'
 import { TagInput } from '@/components/ui/tag-input'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { ErrorState, selectClass } from '@/components/library/patterns'
+import { ErrorState } from '@/components/library/patterns'
 import { rich, t } from '@/lib/i18n'
 
 export type Provider = 'oidc' | 'google' | 'microsoft' | 'github' | 'apple' | 'gitlab' | 'github_enterprise' | 'oauth2' | 'saml' | 'ldap'
@@ -185,37 +185,33 @@ export interface ConnectionTransport {
   domains: (signal: AbortSignal) => Promise<{ domain: string; verified: boolean }[]>
   create: (body: Record<string, unknown>) => Promise<unknown>
   /** The organization's operator-managed groups (targets of group mappings). */
-  groups?: (signal: AbortSignal) => Promise<{ id: string; name: string }[]>
+  groups: SearchSource
+  /** The OAuth clients an IdP-initiated sign-in can land on. */
+  loginClients: SearchSource
 }
 
-/** useOrganizationGroups loads the groups a connection of the organization
- * may map to: operator-managed ones, never a SCIM directory's. */
-export function useOrganizationGroups(base: string, organization: string, transport?: ConnectionTransport) {
-  const [groups, setGroups] = useState<{ id: string; name: string }[]>([])
-  useEffect(() => {
-    if (!organization) { setGroups([]); return }
-    const ctrl = new AbortController()
-    const load = transport?.groups ? transport.groups(ctrl.signal)
-      : transport ? Promise.resolve([])
-      : api.list<{ id: string; name: string }>(`${base}/organizations/${organization}/groups?source=manual&limit=100`, ctrl.signal).then(r => r.data)
-    load.then(setGroups).catch(() => {})
-    return () => ctrl.abort()
-  }, [base, organization, transport])
-  return groups
-}
+/** groupSource searches the groups a connection of the organization may map
+ * to: operator-managed ones, never a SCIM directory's. */
+export const groupSource = (base: string, organization: string): SearchSource => ({ path: `${base}/organizations/${organization}/groups`, params: { source: 'manual' } })
+
+export const loginClientOption = (item: SearchItem) => ({ id: String(item.id), label: `${item.application_name} · ${item.resource_name}` })
+
+/** loginClientSource searches the OAuth clients an IdP-initiated sign-in of
+ * the organization can land on: those with an initiate login URI. */
+export const loginClientSource = (base: string, organization: string): SearchSource => ({
+  path: `${base}/federation-connections/login-clients`, params: { organization_id: organization }, mapItem: loginClientOption,
+  resolve: (id, signal) => api.get(`${base}/oauth-clients/${id}`, signal),
+  prompt: t('No OAuth client has an initiate login URI yet.'),
+})
 
 /** GroupMappingEditor edits the rows that send a value of the identity
  * provider's groups to a group of the organization. */
-export function GroupMappingEditor({ id, groups, rows, onChange, disabled }: { id: string; groups: { id: string; name: string }[]; rows: GroupMappingRow[]; onChange: (rows: GroupMappingRow[]) => void; disabled?: boolean }) {
+export function GroupMappingEditor({ id, groups, rows, onChange, disabled }: { id: string; groups: SearchSource; rows: GroupMappingRow[]; onChange: (rows: GroupMappingRow[]) => void; disabled?: boolean }) {
   const update = (i: number, patch: Partial<GroupMappingRow>) => onChange(rows.map((r, j) => j === i ? { ...r, ...patch } : r))
   return <div className="space-y-2">
     {rows.map((r, i) => <div key={i} className="flex items-center gap-2">
       <Input id={`${id}-value-${i}`} aria-label={t('Group value from the identity provider')} value={r.value} disabled={disabled} maxLength={512} placeholder={t('Value, e.g. engineering')} onChange={e => update(i, { value: e.target.value })} />
-      <select id={`${id}-group-${i}`} aria-label={t('Group to join')} className={selectClass} value={r.group_id} disabled={disabled} onChange={e => update(i, { group_id: e.target.value })}>
-        <option value="">{t('Choose a group…')}</option>
-        {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-        {r.group_id && !groups.some(g => g.id === r.group_id) && <option value={r.group_id}>{r.group_id}</option>}
-      </select>
+      <div className="w-full"><SearchSelect id={`${id}-group-${i}`} aria-label={t('Group to join')} {...groups} value={r.group_id} disabled={disabled} placeholder={t('Choose a group…')} onChange={group_id => update(i, { group_id })} /></div>
       <Button type="button" variant="ghost" size="icon" disabled={disabled} aria-label={t('Remove mapping')} onClick={() => onChange(rows.filter((_, j) => j !== i))}><Trash2 className="size-4" /></Button>
     </div>)}
     <Button type="button" variant="outline" size="sm" disabled={disabled || rows.length >= maxGroupMappings} onClick={() => onChange([...rows, { value: '', group_id: '' }])}><Plus className="size-4" /> {t('Add mapping')}</Button>
@@ -254,7 +250,8 @@ export function CreateConnectionDialog({ base, kind, organization, onClose, onCr
     }).catch(() => {})
     return () => ctrl.abort()
   }, [base, v.scope, v.organization_id, transport])
-  const groups = useOrganizationGroups(base, v.scope === 'organization' ? v.organization_id : '', transport)
+  const groups = transport?.groups ?? groupSource(base, v.organization_id)
+  const loginClients = transport?.loginClients ?? loginClientSource(base, v.organization_id)
   const field = (name: string, label: string, control: React.ReactNode, hint?: string) => <div className="space-y-1.5">
     <label className="text-sm font-medium" htmlFor={`${id}-${name}`}>{label}</label>
     {control}
@@ -359,7 +356,7 @@ export function CreateConnectionDialog({ base, kind, organization, onClose, onCr
           </div>
           {check('sign_requests', t('Sign authentication requests'), t('For identity providers that require signed AuthnRequests. IAMKit signs with the environment signing key.'))}
           {check('single_logout', t('Single logout'), t('End the IAMKit sessions of this connection when the identity provider logs the user out, and sign users out at the identity provider when they sign out of an application. The identity provider\'s metadata must publish a single logout service; give it IAMKit\'s metadata again after turning this on.'))}
-          {field('idp_initiated_client_id', t('IdP-initiated sign-in client'), <Input id={`${id}-idp_initiated_client_id`} value={v.idp_initiated_client_id} placeholder={t('OAuth client ID (optional)')} onChange={e => set('idp_initiated_client_id', e.target.value)} />,
+          {field('idp_initiated_client_id', t('IdP-initiated sign-in client'), <SearchSelect id={`${id}-idp_initiated_client_id`} {...loginClients} value={v.idp_initiated_client_id} disabled={busy || !v.organization_id} placeholder={v.organization_id ? t('Search applications…') : t('Choose the organization first.')} onChange={value => set('idp_initiated_client_id', value)} />,
             t('Optional. An OAuth client with a sign-in endpoint (initiate login URI) that users land on when they start from the identity provider. Empty refuses IdP-initiated responses.'))}
         </fieldset>}
 

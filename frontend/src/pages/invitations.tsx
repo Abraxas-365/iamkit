@@ -58,7 +58,6 @@ const manualGroups = { source: 'manual' }
 /** Picks several ids with SearchSelect, remembering labels for the chips. */
 function MultiPick({ label, placeholder, path, params, values, onChange, disabled }: { label: string; placeholder: string; path: string; params?: Record<string, string>; values: string[]; onChange: (v: string[]) => void; disabled: boolean }) {
   const labels = useRef(new Map<string, string>())
-  const [reset, setReset] = useState(0)
   const map = (item: Record<string, unknown>) => {
     const option = { id: String(item.id), label: String(item.name || item.id) }
     labels.current.set(option.id, option.label)
@@ -67,8 +66,8 @@ function MultiPick({ label, placeholder, path, params, values, onChange, disable
   const id = `invite-${label.toLowerCase()}`
   return <div className="space-y-1.5">
     <label className="text-sm font-medium" htmlFor={id}>{label}</label>
-    <SearchSelect key={reset} id={id} name={id} path={path} params={params} mapItem={map} disabled={disabled} placeholder={placeholder}
-      onChange={v => { if (v && !values.includes(v)) onChange([...values, v]); setReset(r => r + 1) }} />
+    <SearchSelect id={id} value="" path={path} params={params} mapItem={map} disabled={disabled} placeholder={placeholder}
+      onChange={v => { if (v && !values.includes(v)) onChange([...values, v]) }} />
     {values.length > 0 && <div className="flex flex-wrap gap-1.5">
       {values.map(v => <Badge key={v} variant="secondary" className="gap-1">
         {labels.current.get(v) ?? v}

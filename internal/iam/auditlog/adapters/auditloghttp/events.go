@@ -27,8 +27,8 @@ func NewEvents(commands auditlog.EventCommands, queries auditlog.EventQueries) *
 	return &Events{commands: commands, queries: queries}
 }
 
-// Register mounts the routes under /audit-logs/events of r. The export
-// route comes before /:id.
+// Register mounts the routes under /audit-logs/events of r. The export and
+// parties routes come before /:id.
 func (h *Events) Register(r fiber.Router) { h.Routes(r.Group("/audit-logs/events")) }
 
 // Routes mounts the routes on an /audit-logs/events group (the /api/v1
@@ -37,6 +37,7 @@ func (h *Events) Routes(r fiber.Router) {
 	r.Post("/", h.Emit)
 	r.Get("/", h.List)
 	r.Get("/export", h.Export)
+	r.Get("/parties", h.Parties)
 	r.Get("/:id", h.Find)
 }
 
@@ -89,6 +90,27 @@ func (h *Events) List(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(out)
+}
+
+// Parties lists who acted (role=actor) or what was acted on (role=target)
+// in the newest 10,000 events, to choose a filter by name. Query: role,
+// organization_id, search (name, type or id), limit (≤ 200).
+func (h *Events) Parties(c *fiber.Ctx) error {
+	env, err := environment(c)
+	if err != nil {
+		return err
+	}
+	filter := auditlog.PartyFilter{Role: c.Query("role"), Search: c.Query("search")}
+	if raw := c.Query("organization_id"); raw != "" {
+		if filter.Organization, err = identity.ParseOrganizationID(raw); err != nil {
+			return errx.Validation("organization_id must be a valid UUID")
+		}
+	}
+	out, err := h.queries.Parties(c.UserContext(), env, filter, c.QueryInt("limit"))
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"items": out})
 }
 
 func (h *Events) Find(c *fiber.Ctx) error {

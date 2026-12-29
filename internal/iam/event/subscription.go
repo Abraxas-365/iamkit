@@ -135,15 +135,22 @@ type SubscriptionSecret struct {
 	Secret string                  `json:"secret"`
 }
 
-// Replay queues again the events from From (an event id, inclusive) that
-// match the subscription.
+// Replay queues again the events that match the subscription, from From (an
+// event id, inclusive) or since a moment: exactly one is given.
 type Replay struct {
-	From int64 `json:"from"`
+	From  int64      `json:"from,omitempty"`
+	Since *time.Time `json:"since,omitempty"`
 }
 
 func (r Replay) Validate() error {
+	if r.Since != nil {
+		if r.From != 0 {
+			return errx.Validation("from and since cannot be combined")
+		}
+		return nil
+	}
 	if r.From <= 0 {
-		return errx.Validation("from must be an event id")
+		return errx.Validation("from must be an event id, or since a timestamp")
 	}
 	return nil
 }

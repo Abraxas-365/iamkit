@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/Abraxas-365/iamkit/internal/errx"
@@ -243,12 +244,18 @@ func (r *ProtectedResources) DeleteProtectedResource(ctx context.Context, m oaut
 }
 
 func (r *ProtectedResources) ListProtectedResources(ctx context.Context, environment identity.EnvironmentID, page query.Pagination) (query.Paginated[oauth.ProtectedResource], error) {
+	base, args := `FROM protected_resources WHERE environment_id=$1`, []any{environment}
+	if like := query.EscapeLike(page.Search); like != "" {
+		base += ` AND (name ILIKE $2 OR uri ILIKE $2)`
+		args = append(args, like)
+	}
 	var total int
-	if err := r.db.GetContext(ctx, &total, `SELECT count(*) FROM protected_resources WHERE environment_id=$1`, environment); err != nil {
+	if err := r.db.GetContext(ctx, &total, `SELECT count(*) `+base, args...); err != nil {
 		return query.Paginated[oauth.ProtectedResource]{}, failure(err)
 	}
 	rows := []protectedResourceRow{}
-	if err := r.db.SelectContext(ctx, &rows, `SELECT `+protectedColumns+` FROM protected_resources WHERE environment_id=$1 ORDER BY name, id LIMIT $2 OFFSET $3`, environment, page.Limit, page.Offset); err != nil {
+	sel := fmt.Sprintf("SELECT %s %s ORDER BY name, id LIMIT %d OFFSET %d", protectedColumns, base, page.Limit, page.Offset)
+	if err := r.db.SelectContext(ctx, &rows, sel, args...); err != nil {
 		return query.Paginated[oauth.ProtectedResource]{}, failure(err)
 	}
 	out := make([]oauth.ProtectedResource, 0, len(rows))

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/Abraxas-365/iamkit/internal/bootstrap"
 	"github.com/Abraxas-365/iamkit/internal/iam/event/adapters/eventhook"
@@ -211,6 +212,19 @@ func TestEventWebhooks(t *testing.T) {
 	if receiver.ids[0] == receiver.ids[len(receiver.ids)-1] {
 		t.Fatal("a replay is a new message")
 	}
+
+	// Or since a moment, never both.
+	replays := e.Base + "/webhooks/" + sub + "/replay"
+	if since := e.Must("POST", replays, e.Owner, fiber.Map{"since": time.Now().Add(-time.Hour).Format(time.RFC3339)}, 202); since.JSON["queued"].(float64) < 6 {
+		t.Fatalf("replay since = %s", since.Body)
+	}
+	if later := e.Must("POST", replays, e.Owner, fiber.Map{"since": time.Now().Add(time.Hour).Format(time.RFC3339)}, 202); later.JSON["queued"] != float64(0) {
+		t.Fatalf("replay since the future = %s", later.Body)
+	}
+	for _, bad := range []fiber.Map{{}, {"since": "yesterday"}, {"from": first, "since": time.Now()}} {
+		e.Must("POST", replays, e.Owner, bad, 400)
+	}
+	e.drain()
 
 	// A subscription failing for three days is disabled; re-enabling resumes.
 	receiver.set(http.StatusInternalServerError)

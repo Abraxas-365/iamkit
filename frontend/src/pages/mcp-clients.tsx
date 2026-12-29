@@ -149,7 +149,7 @@ export default function McpClientsPage() {
       fields={[
         { name: 'origin', label: t('Origin'), hint: t('https://host, with no port or path. For example https://tools.example.com.') },
         { name: 'path_prefix', label: t('Path prefix'), value: '/', hint: t('For example /oauth/. Use / for the whole origin.') },
-        { name: 'protected_resource_id', label: t('Applies to'), type: 'dropdown', value: '', options: [{ label: t('Every MCP server'), value: '' }, ...servers.data.map(s => ({ label: s.name, value: s.id }))] },
+        { name: 'protected_resource_id', label: t('Applies to'), type: 'select', optional: true, source: { path: `${base}/protected-resources`, placeholder: t('Every MCP server') } },
       ]}
       submit={async d => {
         await api.post(`${base}/oauth-client-allowlist`, { origin: String(d.origin).trim(), path_prefix: String(d.path_prefix).trim(), ...(d.protected_resource_id ? { protected_resource_id: d.protected_resource_id } : {}) })

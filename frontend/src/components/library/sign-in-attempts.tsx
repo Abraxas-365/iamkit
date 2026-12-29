@@ -8,6 +8,7 @@ import { actionLabels, captchaLabels, detectionLabels, detections, methodLabels,
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { SearchSelect, type SearchItem } from '@/components/ui/search-select'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 import { CopyText, DataTable, EmptyState, Properties, Time, selectClass } from '@/components/library/patterns'
 import { t } from '@/lib/i18n'
@@ -15,6 +16,8 @@ import { t } from '@/lib/i18n'
 interface Page { items: SignInAttempt[]; next?: string }
 interface Filters { user_id: string; ip: string; outcome: string; detection: string; country: string }
 const noFilters: Filters = { user_id: '', ip: '', outcome: '', detection: '', country: '' }
+
+const userOption = (u: SearchItem) => ({ id: String(u.id), label: u.name && u.email ? `${u.name} (${u.email})` : String(u.name || u.email || u.id), inactive: u.active === false })
 
 /** OutcomeBadge names what happened to a sign-in attempt. */
 export function OutcomeBadge({ outcome }: { outcome: string }) {
@@ -69,7 +72,7 @@ export function SignInAttempts({ userId, limit = 50 }: { userId?: string; limit?
 
   return <div className="space-y-4">
     {!userId && <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-      <Input aria-label={t('Filter by user ID')} placeholder={t('User ID')} value={draft.user_id} onChange={e => set({ user_id: e.target.value })} />
+      <SearchSelect aria-label={t('Filter by user')} placeholder={t('Any user')} path={`/environments/${environment}/users`} mapItem={userOption} value={draft.user_id} onChange={user_id => set({ user_id })} />
       <Input aria-label={t('Filter by IP address')} placeholder={t('IP address')} value={draft.ip} onChange={e => set({ ip: e.target.value })} />
       <select aria-label={t('Filter by outcome')} className={selectClass} value={draft.outcome} onChange={e => set({ outcome: e.target.value })}>
         <option value="">{t('Any outcome')}</option>{outcomes.map(o => <option key={o} value={o}>{outcomeLabels[o]}</option>)}

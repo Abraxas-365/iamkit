@@ -171,7 +171,11 @@ const secretsColumn = `CASE WHEN s.previous_sealed IS NOT NULL AND s.previous_ex
 // events row e.
 const typeMatch = `(s.types = '{}' OR e.type = ANY (s.types) OR split_part(e.type, '.', 1) || '.*' = ANY (s.types))`
 
-func (r *Subscriptions) Replay(ctx context.Context, m event.Mutation, id identity.SubscriptionID, from int64) (int, error) {
+func (r *Subscriptions) Replay(ctx context.Context, m event.Mutation, id identity.SubscriptionID, input event.Replay) (int, error) {
+	start, value, data := "e.id >= $3", any(input.From), map[string]any{"from": input.From}
+	if input.Since != nil {
+		start, value, data = "e.created_at >= $3", *input.Since, map[string]any{"since": *input.Since}
+	}
 	var n int
 	err := Tx(ctx, r.db, func(tx *sqlx.Tx) error {
 		var exists bool
@@ -183,7 +187,7 @@ func (r *Subscriptions) Replay(ctx context.Context, m event.Mutation, id identit
 		}
 		res, err := tx.ExecContext(ctx, fmt.Sprintf(`INSERT INTO event_deliveries (subscription_id, environment_id, event_id, event_type)
 			SELECT s.id, e.environment_id, e.id, e.type FROM events e JOIN event_subscriptions s ON s.id = $2
-			WHERE e.environment_id = $1 AND e.id >= $3 AND %s ORDER BY e.id LIMIT %d`, typeMatch, event.MaxReplay), m.Environment, id, from)
+			WHERE e.environment_id = $1 AND %s AND %s ORDER BY e.id LIMIT %d`, start, typeMatch, event.MaxReplay), m.Environment, id, value)
 		if err != nil {
 			return failure(err)
 		}
@@ -192,7 +196,8 @@ func (r *Subscriptions) Replay(ctx context.Context, m event.Mutation, id identit
 			return failure(err)
 		}
 		n = int(rows)
-		return AuditWith(ctx, tx, m.Environment, m.Actor, m.Action, m.Target, map[string]any{"from": from, "count": n})
+		data["count"] = n
+		return AuditWith(ctx, tx, m.Environment, m.Actor, m.Action, m.Target, data)
 	})
 	return n, err
 }

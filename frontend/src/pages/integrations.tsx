@@ -490,13 +490,10 @@ function IssueTokenDialog({ base, path, existing, onClose, onIssued }: { base: s
           </div>
           {organization && connections.length > 0 && <div className="space-y-1.5">
             <label className="text-sm font-medium" htmlFor={`${id}-conn`}>{t('Directory')}</label>
-            <select id={`${id}-conn`} className={selectClass} value={connection} onChange={e => {
-              const picked = connections.find(c => c.connection_id === e.target.value)
-              setConnection(e.target.value); setAdopt(picked?.adopt_existing_members ?? false); setScope(picked?.adopt_scope ?? 'verified_domains'); setMapPhone(picked?.map_phone ?? false)
-            }} disabled={busy}>
-              <option value="">{t('New directory connection')}</option>
-              {connections.map(c => <option key={c.connection_id} value={c.connection_id}>{c.connection_name || shortId(c.connection_id)} {t('(add a token)')}</option>)}
-            </select>
+            <SearchSelect id={`${id}-conn`} value={connection} placeholder={t('New directory connection')} options={connections.map(c => ({ id: c.connection_id, label: `${c.connection_name || c.name} ${t('(add a token)')}` }))} onChange={value => {
+              const picked = connections.find(c => c.connection_id === value)
+              setConnection(value); setAdopt(picked?.adopt_existing_members ?? false); setScope(picked?.adopt_scope ?? 'verified_domains'); setMapPhone(picked?.map_phone ?? false)
+            }} disabled={busy} />
           </div>}
         </>}
         <div className="space-y-1.5">

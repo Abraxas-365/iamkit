@@ -72,6 +72,7 @@ func (h *Handler) Register(r fiber.Router) {
 	r.Delete("/connections/:connection", h.disableConnection)
 	r.Post("/connections/:connection/enable", h.enableConnection)
 	r.Post("/connections/:connection/test", h.testConnection)
+	r.Get("/login-clients", h.loginClients)
 	r.Get("/directories", h.directories)
 	r.Post("/directories", h.createDirectory)
 	r.Delete("/directories/:credential", h.revokeDirectory)
@@ -81,6 +82,7 @@ func (h *Handler) Register(r fiber.Router) {
 	r.Get("/events", h.events)
 	r.Get("/audit-logs", h.auditLogs)
 	r.Get("/audit-logs/export", h.exportAuditLogs)
+	r.Get("/audit-logs/parties", h.auditLogParties)
 	r.Get("/log-streams", h.logStreams)
 	r.Post("/log-streams", h.createLogStream)
 	r.Get("/log-streams/:stream", h.logStream)
@@ -101,6 +103,7 @@ func (h *Handler) Register(r fiber.Router) {
 	r.Put("/resource-grants", h.putResourceGrant)
 	r.Delete("/resource-grants/:grant", h.deleteResourceGrant)
 	r.Get("/granted-resources", h.grantedResources)
+	r.Get("/organization-lookup", h.organizationLookup)
 	r.Get("/branding", h.branding)
 	r.Put("/branding", h.saveBranding)
 	r.Delete("/branding", h.deleteBranding)
@@ -414,6 +417,27 @@ func (h *Handler) connections(c *fiber.Ctx) error {
 		return err
 	}
 	return c.JSON(out)
+}
+
+// loginClients lists the OAuth clients the organization's SAML connections
+// can send IdP-initiated sign-ins to. Query: search, limit, offset.
+func (h *Handler) loginClients(c *fiber.Ctx) error {
+	out, err := h.queries.LoginClients(c.UserContext(), principal(c), httpx.PaginationFromCtx(c))
+	if err != nil {
+		return err
+	}
+	return c.JSON(out)
+}
+
+// organizationLookup finds the organization that verified a domain, to
+// share a resource with it. Query: domain (the whole domain: a partial one
+// finds nothing).
+func (h *Handler) organizationLookup(c *fiber.Ctx) error {
+	out, err := h.queries.OrganizationByDomain(c.UserContext(), principal(c), c.Query("domain"))
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"items": out})
 }
 
 func connectionID(c *fiber.Ctx) (identity.ConnectionID, error) {

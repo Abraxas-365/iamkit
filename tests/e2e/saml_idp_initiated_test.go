@@ -129,6 +129,16 @@ func TestSAMLIdPInitiated(t *testing.T) {
 		t.Fatalf("unknown connection: %d %s", status, ghostBody)
 	}
 
+	// The clients offered are exactly those the option accepts (not plain,
+	// which has no initiate_login_uri).
+	if got := ids(e.Must("GET", connections+"/login-clients?organization_id="+e.Org, e.Owner, nil, 200), "id"); len(got) != 2 || !contains(got, appID) || !contains(got, second) {
+		t.Fatalf("login clients = %v, want %s and %s", got, appID, second)
+	}
+	if got := ids(e.Must("GET", connections+"/login-clients?search=nothing-like-it&organization_id="+e.Org, e.Owner, nil, 200), "id"); len(got) != 0 {
+		t.Fatalf("searched login clients = %v", got)
+	}
+	e.Must("GET", connections+"/login-clients", e.Owner, nil, 400)
+
 	// Option validation: a client that exists, has an initiate_login_uri.
 	e.Must("PATCH", connections+"/"+conn, e.Owner, fiber.Map{"options": fiber.Map{"metadata_xml": idp.Metadata(), "name_id_format": "persistent", "idp_initiated_client_id": "not-a-client"}}, 400)
 	e.Must("PATCH", connections+"/"+conn, e.Owner, fiber.Map{"options": fiber.Map{"metadata_xml": idp.Metadata(), "name_id_format": "persistent", "idp_initiated_client_id": "00000000-0000-4000-8000-000000000000"}}, 400)

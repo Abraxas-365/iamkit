@@ -34,8 +34,8 @@ function open(path: string) {
 it('loads deep-linked environment context in the parent shell', async () => {
   open('/projects/project1/environments/env1/users')
   await screen.findByText('Jane')
-  expect((screen.getByLabelText('Project') as HTMLSelectElement).value).toBe('project1')
-  expect((screen.getByLabelText('Environment') as HTMLSelectElement).value).toBe('env1')
+  await waitFor(() => expect((screen.getByLabelText('Project') as HTMLInputElement).value).toBe('Billing'))
+  await waitFor(() => expect((screen.getByLabelText('Environment') as HTMLInputElement).value).toBe('Production'))
   expect(screen.getByRole('link', { name: 'Roles' }).getAttribute('href')).toBe('/projects/project1/environments/env1/roles')
 })
 it('toggles the inset sidebar without losing environment context', async () => {
@@ -46,7 +46,7 @@ it('toggles the inset sidebar without losing environment context', async () => {
   expect(sidebar.getAttribute('data-state')).toBe('expanded')
   await user.click(screen.getByRole('button', { name: 'Toggle Sidebar' }))
   expect(sidebar.getAttribute('data-state')).toBe('collapsed')
-  expect((screen.getByLabelText('Environment') as HTMLSelectElement).value).toBe('env1')
+  await waitFor(() => expect((screen.getByLabelText('Environment') as HTMLInputElement).value).toBe('Production'))
   await user.click(screen.getByRole('button', { name: 'Toggle Sidebar' }))
   expect(sidebar.getAttribute('data-state')).toBe('expanded')
 })

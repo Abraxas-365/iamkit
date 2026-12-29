@@ -28,6 +28,17 @@ func (s *Service) AuditLogs(ctx context.Context, p orgadmin.Principal, filter au
 	return s.d.AuditLogs.List(ctx, p.Environment, filter, limit)
 }
 
+func (s *Service) AuditLogParties(ctx context.Context, p orgadmin.Principal, filter auditlog.PartyFilter, limit int) ([]auditlog.Party, error) {
+	if err := p.Require(authorization.PermOrgAuditRead); err != nil {
+		return nil, err
+	}
+	filter.Organization = p.Organization
+	if err := filter.Validate(); err != nil {
+		return nil, err
+	}
+	return s.d.AuditLogs.Parties(ctx, p.Environment, filter, limit)
+}
+
 func (s *Service) ExportAuditLogs(ctx context.Context, p orgadmin.Principal, filter auditlog.Filter, write func(auditlog.Event) error) error {
 	if err := p.Require(authorization.PermOrgAuditRead); err != nil {
 		return err

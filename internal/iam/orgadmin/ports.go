@@ -104,6 +104,11 @@ type Queries interface {
 	// ResourceGrants lists the grants of the organization's own resources
 	// (filter.Resource narrows it).
 	ResourceGrants(ctx context.Context, p Principal, filter authorization.ResourceGrantFilter, page query.Pagination) (query.Paginated[authorization.ResourceGrant], error)
+	// OrganizationByDomain finds the other organization that verified
+	// exactly this domain, to share a resource with it (at most one;
+	// iam:org:resources:write). Organizations are never listed to one
+	// another.
+	OrganizationByDomain(ctx context.Context, p Principal, domain string) ([]OrganizationRef, error)
 	// GrantedResources lists the resource grants the organization received.
 	GrantedResources(ctx context.Context, p Principal, page query.Pagination) (query.Paginated[authorization.ResourceGrant], error)
 	RoleAssignments(ctx context.Context, p Principal, user identity.UserID, page query.Pagination) (query.Paginated[authorization.RoleAssignmentView], error)
@@ -114,6 +119,9 @@ type Queries interface {
 	Groups(ctx context.Context, p Principal, page query.Pagination) (query.Paginated[organization.Group], error)
 	Connections(ctx context.Context, p Principal, page query.Pagination) (query.Paginated[federation.ConnectionView], error)
 	Connection(ctx context.Context, p Principal, connection identity.ConnectionID) (federation.ConnectionDetail, error)
+	// LoginClients lists the OAuth clients the organization's SAML
+	// connections can send IdP-initiated sign-ins to (iam:org:sso:write).
+	LoginClients(ctx context.Context, p Principal, page query.Pagination) (query.Paginated[federation.LoginClientView], error)
 	Events(ctx context.Context, p Principal, filter EventFilter, page query.Pagination) (query.Paginated[Event], error)
 	// Branding is the organization's branding overrides (every field null
 	// when none).
@@ -128,6 +136,9 @@ type Queries interface {
 	// AuditLogs lists the app audit log events of the organization
 	// (iam:org:audit:read); filter.Organization is always the principal's.
 	AuditLogs(ctx context.Context, p Principal, filter auditlog.Filter, limit int) (auditlog.Page, error)
+	// AuditLogParties lists the actors or targets of the organization's
+	// recent events; filter.Organization is always the principal's.
+	AuditLogParties(ctx context.Context, p Principal, filter auditlog.PartyFilter, limit int) ([]auditlog.Party, error)
 	// ExportAuditLogs streams the matching events oldest first to write.
 	ExportAuditLogs(ctx context.Context, p Principal, filter auditlog.Filter, write func(auditlog.Event) error) error
 	// APIKeys, APIKey and APIKeyOptions read the organization's keys:
@@ -149,6 +160,7 @@ type Queries interface {
 type AuditLogs interface {
 	List(ctx context.Context, environment identity.EnvironmentID, filter auditlog.Filter, limit int) (auditlog.Page, error)
 	Export(ctx context.Context, environment identity.EnvironmentID, filter auditlog.Filter, write func(auditlog.Event) error) error
+	Parties(ctx context.Context, environment identity.EnvironmentID, filter auditlog.PartyFilter, limit int) ([]auditlog.Party, error)
 }
 
 // Repository reads what the anti-escalation rules need and the
@@ -164,6 +176,9 @@ type Repository interface {
 	AssignableRoles(ctx context.Context, environment identity.EnvironmentID, organization identity.OrganizationID, page query.Pagination) (query.Paginated[Role], error)
 	// OwnedResources lists the resources organization owns.
 	OwnedResources(ctx context.Context, environment identity.EnvironmentID, organization identity.OrganizationID, page query.Pagination) (query.Paginated[authorization.Resource], error)
+	// OrganizationByDomain is the active organization that verified the
+	// domain, nil when none.
+	OrganizationByDomain(ctx context.Context, environment identity.EnvironmentID, domain string) (*OrganizationRef, error)
 	// Owners lists the active members holding the owner role and how.
 	Owners(ctx context.Context, environment identity.EnvironmentID, organization identity.OrganizationID) ([]Owner, error)
 	// Member reports whether the user has a membership (active or not).

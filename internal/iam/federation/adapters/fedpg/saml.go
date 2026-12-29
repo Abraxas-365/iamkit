@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/Abraxas-365/iamkit/internal/errx"
@@ -11,6 +12,7 @@ import (
 	"github.com/Abraxas-365/iamkit/internal/iam/event/adapters/eventpg"
 	"github.com/Abraxas-365/iamkit/internal/iam/federation"
 	"github.com/Abraxas-365/iamkit/internal/identity"
+	"github.com/Abraxas-365/iamkit/internal/query"
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
 )
@@ -73,23 +75,44 @@ func (r *Repository) UseAssertion(ctx context.Context, connection identity.Conne
 	return nil
 }
 
-// LoginClient finds an active OAuth client of the active application that
-// takes third-party initiated logins and that the organization can use: its
-// resource needs no grant (resources.require_grant), is owned by the
-// organization, or was granted to it (the rule effective_grants applies).
+// loginClients selects the active OAuth clients (environment $1) of active
+// applications that take third-party initiated logins and that the
+// organization ($2) can use: their resource needs no grant
+// (resources.require_grant), is owned by the organization, or was granted
+// to it (the rule effective_grants applies).
+const loginClients = `FROM oauth_clients oc
+		JOIN applications a ON a.id=oc.application_id AND a.environment_id=oc.environment_id
+		JOIN resources res ON res.id=oc.resource_id AND res.environment_id=oc.environment_id
+		WHERE oc.environment_id=$1 AND oc.active AND a.active AND oc.initiate_login_uri<>''
+		  AND (NOT res.require_grant OR res.owner_organization_id=$2
+		       OR EXISTS(SELECT 1 FROM resource_grants rg WHERE rg.resource_id=res.id AND rg.organization_id=$2))`
+
+func (r *Repository) LoginClients(ctx context.Context, environment identity.EnvironmentID, organization identity.OrganizationID, page query.Pagination) (query.Paginated[federation.LoginClientView], error) {
+	base, args := loginClients, []any{environment, organization}
+	if like := query.EscapeLike(page.Search); like != "" {
+		base += " AND (a.name ILIKE $3 OR res.name ILIKE $3)"
+		args = append(args, like)
+	}
+	var total int
+	if err := r.db.GetContext(ctx, &total, "SELECT count(*) "+base, args...); err != nil {
+		return query.Paginated[federation.LoginClientView]{}, failure(err)
+	}
+	rows := []federation.LoginClientView{}
+	sel := fmt.Sprintf("SELECT oc.id, a.name AS application_name, res.name AS resource_name %s ORDER BY a.name, res.name, oc.id LIMIT %d OFFSET %d", base, page.Limit, page.Offset)
+	if err := r.db.SelectContext(ctx, &rows, sel, args...); err != nil {
+		return query.Paginated[federation.LoginClientView]{}, failure(err)
+	}
+	return query.NewPaginated(rows, total, page), nil
+}
+
+// LoginClient finds one of the loginClients.
 func (r *Repository) LoginClient(ctx context.Context, environment identity.EnvironmentID, organization identity.OrganizationID, client identity.ClientID) (federation.LoginClient, error) {
 	var row struct {
 		ID        identity.ClientID `db:"id"`
 		URI       string            `db:"initiate_login_uri"`
 		Redirects pq.StringArray    `db:"redirect_uris"`
 	}
-	err := r.db.GetContext(ctx, &row, `SELECT oc.id, oc.initiate_login_uri, oc.redirect_uris
-		FROM oauth_clients oc
-		JOIN applications a ON a.id=oc.application_id AND a.environment_id=oc.environment_id
-		JOIN resources res ON res.id=oc.resource_id AND res.environment_id=oc.environment_id
-		WHERE oc.environment_id=$1 AND oc.id=$3 AND oc.active AND a.active AND oc.initiate_login_uri<>''
-		  AND (NOT res.require_grant OR res.owner_organization_id=$2
-		       OR EXISTS(SELECT 1 FROM resource_grants rg WHERE rg.resource_id=res.id AND rg.organization_id=$2))`, environment, organization, client)
+	err := r.db.GetContext(ctx, &row, `SELECT oc.id, oc.initiate_login_uri, oc.redirect_uris `+loginClients+` AND oc.id=$3`, environment, organization, client)
 	if errors.Is(err, sql.ErrNoRows) {
 		return federation.LoginClient{}, errx.NotFound("OAuth client not found")
 	}

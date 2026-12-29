@@ -78,6 +78,15 @@ func (r *repo) GroupRoles(_ context.Context, _ identity.EnvironmentID, _ identit
 func (r *repo) OwnedResources(context.Context, identity.EnvironmentID, identity.OrganizationID, query.Pagination) (query.Paginated[authorization.Resource], error) {
 	return query.Paginated[authorization.Resource]{}, nil
 }
+func (r *repo) OrganizationByDomain(_ context.Context, _ identity.EnvironmentID, domain string) (*orgadmin.OrganizationRef, error) {
+	switch domain {
+	case "other.example":
+		return &orgadmin.OrganizationRef{ID: otherOrg, Name: "Other"}, nil
+	case "own.example":
+		return &orgadmin.OrganizationRef{ID: org, Name: "Own"}, nil
+	}
+	return nil, nil
+}
 func (r *repo) AssignableRoles(context.Context, identity.EnvironmentID, identity.OrganizationID, query.Pagination) (query.Paginated[orgadmin.Role], error) {
 	return query.Paginated[orgadmin.Role]{}, nil
 }
@@ -414,6 +423,19 @@ func TestResourceGrantsOnlyForOwnedResources(t *testing.T) {
 		t.Fatalf("calls reaching authorization: put %+v deleted %+v", f.resources.put, f.resources.deleted)
 	}
 	_, err = f.GrantedResources(ctx, principal(manager, authorization.PermOrgRead), query.Pagination{})
+	kind(t, err, 403)
+}
+
+func TestOrganizationByDomainFindsOnlyAnother(t *testing.T) {
+	f := newFixture()
+	writer := principal(manager, authorization.PermOrgResourcesRead, authorization.PermOrgResourcesWrite)
+	for domain, want := range map[string]int{" Other.Example ": 1, "own.example": 0, "other": 0, "": 0} {
+		out, err := f.OrganizationByDomain(ctx, writer, domain)
+		if err != nil || out == nil || len(out) != want {
+			t.Fatalf("%q = %v %v, want %d", domain, out, err, want)
+		}
+	}
+	_, err := f.OrganizationByDomain(ctx, principal(manager, authorization.PermOrgResourcesRead), "other.example")
 	kind(t, err, 403)
 }
 

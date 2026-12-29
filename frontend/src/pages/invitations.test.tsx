@@ -67,6 +67,7 @@ it('offers only operator-managed groups to invite into', async () => {
   open()
   await screen.findByText('bob@example.com')
   await userEvent.click(screen.getByRole('button', { name: /Invite member/ }))
+  await userEvent.click(within(await screen.findByRole('dialog')).getByLabelText('Groups'))
   const urls = () => fetchMock.mock.calls.map(([url]) => String(url)).filter(url => url.includes(`${org}/groups?`))
   await waitFor(() => expect(urls().length).toBeGreaterThan(0))
   expect(urls().every(url => url.includes('source=manual'))).toBe(true)

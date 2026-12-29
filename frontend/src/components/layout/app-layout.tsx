@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { useAuth } from '@/lib/auth'
 import { message } from '@/lib/utils'
 import { useList } from '@/hooks/use-list'
+import { SearchSelect } from '@/components/ui/search-select'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarSeparator, SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
@@ -103,8 +104,8 @@ function Shell() {
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="mr-2 !h-4 self-center" />
         <span className="hidden font-mono text-xs text-muted-foreground lg:inline">iamkit</span>
-        <select aria-label={t('Project')} className="h-7 min-w-0 max-w-40 rounded-md border border-input bg-background px-2 text-xs" value={project ?? ''} disabled={projects.loading || !!projects.error} onChange={e => navigate(e.target.value ? `/projects/${e.target.value}` : '/projects')}><option value="">{t('Select project')}</option>{projects.data.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
-        {project && <><span className="text-xs text-muted-foreground">/</span><select aria-label={t('Environment')} className="h-7 min-w-0 max-w-40 rounded-md border border-input bg-background px-2 text-xs" value={environment ?? ''} disabled={environments.loading || !!environments.error} onChange={e => navigate(e.target.value ? `/projects/${project}/environments/${e.target.value}` : `/projects/${project}`)}><option value="">{t('Select environment')}</option>{environments.data.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select></>}
+        <div className="w-40 min-w-0"><SearchSelect aria-label={t('Project')} required placeholder={t('Select project')} className="h-7 bg-background pl-2 text-xs" options={projects.data.map(p => ({ id: p.id, label: p.name }))} value={project ?? ''} selectedLabel={projects.loading ? t('Loading…') : undefined} disabled={projects.loading || !!projects.error} onChange={id => navigate(id ? `/projects/${id}` : '/projects')} /></div>
+        {project && <><span className="text-xs text-muted-foreground">/</span><div className="w-40 min-w-0"><SearchSelect aria-label={t('Environment')} required placeholder={t('Select environment')} className="h-7 bg-background pl-2 text-xs" options={environments.data.map(e => ({ id: e.id, label: e.name }))} value={environment ?? ''} selectedLabel={environments.loading ? t('Loading…') : undefined} disabled={environments.loading || !!environments.error} onChange={id => navigate(id ? `/projects/${project}/environments/${id}` : `/projects/${project}`)} /></div></>}
         <div className="ml-auto" />
         <CommandPalette pages={palettePages} envBase={envBase} environment={envBase ? environment : undefined} />
         <Button size="icon-sm" variant="ghost" aria-label={t('Toggle color theme')} onClick={() => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')}>{resolvedTheme === 'dark' ? <Sun /> : <Moon />}</Button>

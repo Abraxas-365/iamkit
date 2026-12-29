@@ -232,7 +232,8 @@ it('saves Resend and explains a missing encryption key', async () => {
 it('copies settings from another environment without secrets', async () => {
   open()
   await userEvent.click(await screen.findByRole('button', { name: /Configure email delivery/ }))
-  await userEvent.selectOptions(await screen.findByLabelText('Copy from environment'), 'env2')
+  await userEvent.click(await screen.findByLabelText('Copy from environment'))
+  await userEvent.click((await screen.findAllByRole('option')).find(o => o.closest('ul'))!)
   await waitFor(() => expect((screen.getByLabelText('Host') as HTMLInputElement).value).toBe('smtp.staging.acme.io'))
   expect((screen.getByRole('radio', { name: /SMTP/ }) as HTMLInputElement).checked).toBe(true)
   const password = screen.getByLabelText('Password') as HTMLInputElement

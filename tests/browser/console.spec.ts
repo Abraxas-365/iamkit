@@ -269,6 +269,61 @@ test("webhooks: a test event is delivered and signed", async ({ page }) => {
   expect(hooks.at(-1)!.headers["webhook-signature"]).toMatch(/^v1,/);
 });
 
+test("fields pick entities by name, never by ID", async ({ page }) => {
+  // The header names the project and the environment.
+  await page.goto(environmentURL(f, "sessions"));
+  await expect(page.getByLabel("Project", { exact: true })).toHaveValue("Seeded");
+  // A filter searches on the server; the value shown is the name, and the link keeps the ID.
+  const organization = page.getByLabel("Filter by organization");
+  await organization.click();
+  await organization.pressSequentially("acm");
+  await page.getByRole("option", { name: /Acme/ }).click();
+  await expect(page).toHaveURL(new RegExp(`organization_id=${f.acme}`));
+  await expect(organization).toHaveValue(/Acme/);
+  // Opened from that link, the name is resolved again.
+  await page.reload();
+  await expect(organization).toHaveValue(/Acme/);
+  await page.getByRole("button", { name: /Clear selection: Acme/ }).click();
+  await expect(page).not.toHaveURL(/organization_id/);
+
+  await page.goto(environmentURL(f, "security?tab=attempts"));
+  const user = page.getByLabel("Filter by user");
+  await user.click();
+  await user.pressSequentially(f.alice.email);
+  const attempts = page.waitForRequest((r) => r.url().includes("sign-in-attempts") && r.url().includes(`user_id=${f.alice.id}`));
+  await page.getByRole("option", { name: new RegExp(f.alice.email) }).click();
+  await attempts;
+
+  // The dropdown works inside a dialog: keyboard only, and Escape closes just the list.
+  await page.goto(environmentURL(f, "role-assignments"));
+  await page.getByRole("button", { name: "Assign role" }).click();
+  const d = await dialog(page, "Assign a role");
+  const org = d.getByRole("combobox", { name: "Organization" });
+  await org.click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.screenshot({ path: "test-results/search-select-dialog.png" });
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(d).toBeVisible();
+  await org.pressSequentially("Acme");
+  await expect(page.getByRole("option")).toHaveCount(1);
+  await page.keyboard.press("Enter");
+  await expect(org).toHaveValue(/Acme/);
+
+  // Audit log filters and the webhook replay ask for names and a date.
+  await page.goto(environmentURL(f, "audit-logs"));
+  await page.getByLabel("Actor", { exact: true }).click();
+  await expect(page.getByText("No matches found")).toBeVisible();
+  await page.screenshot({ path: "test-results/search-select-audit.png" });
+  await page.goto(environmentURL(f, "webhooks"));
+  await page.locator("#content").getByText("Audit sink").first().click();
+  await page.getByRole("button", { name: /Replay events/ }).click();
+  const replay = await dialog(page, "Replay events");
+  await replay.getByLabel("Events since").fill("2026-01-01T00:00");
+  await replay.locator("button[type=submit]").click();
+  await expect(page.getByText(/events queued/)).toBeVisible();
+});
+
 test("console language: Spanish is saved and follows the operator", async ({ page }) => {
   await page.goto(`${f.issuer}/`);
   await expect(page.getByRole("heading", { name: "Workspace overview" })).toBeVisible();

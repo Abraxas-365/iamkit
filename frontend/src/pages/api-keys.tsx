@@ -4,7 +4,6 @@ import { KeySquare, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
-import { useList } from '@/hooks/use-list'
 import { usePaginatedList } from '@/hooks/use-paginated-list'
 import { message } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -17,8 +16,13 @@ import { ExpiryField, IssuedKeyDialog, KeysTable, PermissionChecks, RevokeKeyDia
 import type { Resource } from './resource-detail'
 import { t } from '@/lib/i18n'
 
-interface Named { id: string; name: string }
-const named = (item: Record<string, unknown>) => ({ id: String(item.id), label: String(item.name || item.id) })
+const named = (item: Record<string, unknown>) => ({ id: String(item.id), label: String(item.name || item.email || item.id), inactive: item.active === false })
+
+const organizationPermissions = (r?: Resource) => r?.api_key_permissions?.organization ?? []
+const resourceOption = (item: Record<string, unknown>) => {
+  const none = organizationPermissions(item as unknown as Resource).length === 0
+  return { ...named(item), disabled: none, hint: none ? t('No organization keys') : undefined }
+}
 
 /** APIKeysPage lists every API key of the environment (user, organization
  * and machine keys), filtered, and revokes them. Operators also create
@@ -30,11 +34,8 @@ export default function APIKeysPage() {
   const base = `/environments/${environment}`
   const console = `/projects/${project}/environments/${environment}`
   const [filters, setFilters] = useState({ owner_type: '', organization_id: '', resource_id: '', user_id: '', state: '' })
-  const [userReset, setUserReset] = useState(0)
   const extraParams = useMemo(() => filters, [filters])
   const list = usePaginatedList<APIKey>(`${base}/api-keys`, { extraParams })
-  const organizations = useList<Named>(`${base}/organizations?limit=100`)
-  const resources = useList<Named>(`${base}/resources?limit=100`)
   const [creating, setCreating] = useState(false)
   const [issued, setIssued] = useState<IssuedKey | null>(null)
   const [revoke, setRevoke] = useState<APIKey | null>(null)
@@ -48,19 +49,20 @@ export default function APIKeysPage() {
       {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
     </select>
   </label>
+  const search = (label: string, key: keyof typeof filters, collection: string, all: string) => <div className="w-48 space-y-1 text-xs text-muted-foreground">
+    <label htmlFor={`api-keys-${key}`}>{label}</label>
+    <SearchSelect id={`api-keys-${key}`} path={`${base}/${collection}`} mapItem={named} placeholder={all} value={filters[key]} onChange={set(key)} />
+  </div>
   return <div className="space-y-6">
     <PageHeader title={t('API keys')} description={t('Credentials your applications\' customers use to call your APIs: personal keys of users, keys of organizations and keys of machine users. Values are shown once, when created.')} actions={create} />
     <PaginationBar state={list} noun="keys" label={t('Search keys')} placeholder={t('Search keys by name…')} />
     <div className="flex flex-wrap items-end gap-3">
       {select(t('Owner type'), 'owner_type', [['user', t('User')], ['organization', t('Organization')], ['machine', t('Machine user')]], t('All owners'))}
-      {select(t('Organization'), 'organization_id', organizations.data.map(o => [o.id, o.name]), t('All organizations'))}
-      {select(t('Resource'), 'resource_id', resources.data.map(r => [r.id, r.name]), t('All resources'))}
-      <div className="w-56 space-y-1 text-xs text-muted-foreground">
-        <label htmlFor="api-keys-user">{t('User')}</label>
-        <SearchSelect key={userReset} id="api-keys-user" name="user_id" path={`${base}/users`} mapItem={named} placeholder={t('Any user')} onChange={set('user_id')} />
-      </div>
+      {search(t('Organization'), 'organization_id', 'organizations', t('All organizations'))}
+      {search(t('Resource'), 'resource_id', 'resources', t('All resources'))}
+      {search(t('User'), 'user_id', 'users', t('Any user'))}
       {select(t('State'), 'state', [['active', t('Active')], ['revoked', t('Revoked')], ['expired', t('Expired')]], t('Any state'))}
-      {filtered && <Button variant="ghost" size="sm" onClick={() => { setFilters({ owner_type: '', organization_id: '', resource_id: '', user_id: '', state: '' }); setUserReset(n => n + 1) }}>{t('Clear filters')}</Button>}
+      {filtered && <Button variant="ghost" size="sm" onClick={() => { setFilters({ owner_type: '', organization_id: '', resource_id: '', user_id: '', state: '' }) }}>{t('Clear filters')}</Button>}
     </div>
     <KeysTable keys={list.data} loading={list.loading} error={list.error} retry={list.reload} console={console}
       columns={{ owner: true, organization: true, resource: true, createdBy: true }}
@@ -78,16 +80,14 @@ export default function APIKeysPage() {
 function OrganizationKeyForm({ base, onClose, onCreated }: { base: string; onClose: () => void; onCreated: (key: IssuedKey) => void }) {
   const id = useId()
   const [organization, setOrganization] = useState('')
-  const [resource, setResource] = useState('')
   const [permissions, setPermissions] = useState<string[]>([])
   const [policy, setPolicy] = useState<KeyPolicy | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const pending = useRef(false)
-  const resources = useList<Resource>(`${base}/resources?limit=100`)
-  const usable = resources.data.filter(r => (r.api_key_permissions?.organization ?? []).length > 0)
-  const chosen = usable.find(r => r.id === resource)
-  const allowed = chosen?.api_key_permissions?.organization ?? []
+  const [chosen, setChosen] = useState<Resource>()
+  const resource = chosen?.id ?? ''
+  const allowed = organizationPermissions(chosen)
   const expiry = useExpiry(policy?.max_ttl_days)
   useEffect(() => { api.get<KeyPolicy>(`${base}/api-key-policy`).then(setPolicy).catch(() => {}) }, [base])
   return <Dialog open onOpenChange={open => { if (!open && !pending.current) onClose() }}>
@@ -112,11 +112,8 @@ function OrganizationKeyForm({ base, onClose, onCreated }: { base: string; onClo
         </div>
         <div className="space-y-1.5">
           <label className="text-sm font-medium" htmlFor={`${id}-res`}>{t('Resource')}</label>
-          <select id={`${id}-res`} className={selectClass} required value={resource} disabled={busy || resources.loading} onChange={e => { setResource(e.target.value); setPermissions([]) }}>
-            <option value="">{resources.loading ? t('Loading…') : t('Choose a resource')}</option>
-            {usable.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
-          {!resources.loading && usable.length === 0 && <p className="text-xs text-muted-foreground">{t('No resource allows organization keys yet. Choose their permissions on the resource\'s page.')}</p>}
+          <SearchSelect id={`${id}-res`} path={`${base}/resources`} mapItem={resourceOption} required disabled={busy} placeholder={t('Search resources…')} onChange={(_, item) => { setChosen(item as Resource | undefined); setPermissions([]) }} />
+          <p className="text-xs text-muted-foreground">{t('Only resources with permissions for organization keys can be chosen. Set them on the resource\'s page.')}</p>
         </div>
         <div className="space-y-1.5">
           <label className="text-sm font-medium" htmlFor={`${id}-name`}>{t('Name')}</label>

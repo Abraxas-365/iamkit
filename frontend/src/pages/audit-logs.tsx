@@ -48,14 +48,16 @@ export default function AuditLogsPage() {
 
 function EventsTab({ environment }: { environment: string }) {
   const base = `/environments/${environment}/audit-logs/events`
-  const orgs = useList<Named>(`/environments/${environment}/organizations?limit=100`)
+  const organizationsPath = `/environments/${environment}/organizations`
+  const orgs = useList<Named>(`${organizationsPath}?limit=100`)
   const transport = useMemo<AuditTransport>(() => ({
     list: (params, signal) => api.get<AuditPage>(`${base}${params.size ? `?${params}` : ''}`, signal),
+    parties: (params, signal) => api.get(`${base}/parties?${params}`, signal),
     // A plain GET with the console's session cookie: the browser saves the stream.
     exportHref: (format: ExportFormat, params) => { const p = new URLSearchParams(params); p.set('format', format); return `/management/v1${base}/export?${p}` },
   }), [base])
-  const options = useMemo<[string, string][]>(() => orgs.data.map(o => [o.id, o.name]), [orgs.data])
-  return <AuditLogView transport={transport} organizations={options} />
+  const organizations = useMemo(() => ({ path: organizationsPath, names: orgs.data.map((o): [string, string] => [o.id, o.name]) }), [organizationsPath, orgs.data])
+  return <AuditLogView transport={transport} organizations={organizations} />
 }
 
 const empty = '{}'

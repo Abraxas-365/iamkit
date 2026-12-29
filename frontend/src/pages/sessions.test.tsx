@@ -46,8 +46,8 @@ it('narrows sessions to an organization and an application', async () => {
   open()
   expect(await screen.findByText('s2@example.com')).toBeTruthy()
   const organization = screen.getByLabelText('Filter by organization')
-  await screen.findByRole('option', { name: 'Acme' })
-  await u.selectOptions(organization, 'o1')
+  await u.click(organization)
+  await u.click(await screen.findByRole('option', { name: 'Acme' }))
   // Wait for the refetched list (it is empty while the request is in flight).
   await waitFor(() => {
     expect(screen.queryByText('s2@example.com')).toBeNull()
@@ -55,15 +55,15 @@ it('narrows sessions to an organization and an application', async () => {
   })
   expect(queries.at(-1)!.get('organization_id')).toBe('o1')
 
-  await screen.findByRole('option', { name: 'Mobile' })
-  await u.selectOptions(screen.getByLabelText('Filter by application'), 'a2')
+  await u.click(screen.getByLabelText('Filter by application'))
+  await u.click(await screen.findByRole('option', { name: 'Mobile' }))
   await waitFor(() => {
     expect(screen.queryByText('s1@example.com')).toBeNull()
     expect(screen.getByText('s3@example.com')).toBeTruthy()
   })
   expect(Object.fromEntries(queries.at(-1)!)).toMatchObject({ organization_id: 'o1', application_id: 'a2' })
 
-  await u.selectOptions(organization, '')
+  await u.click(screen.getByRole('button', { name: 'Clear selection: Acme' }))
   await waitFor(() => expect(queries.at(-1)!.get('organization_id')).toBeNull())
 })
 

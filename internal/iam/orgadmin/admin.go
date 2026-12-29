@@ -165,6 +165,12 @@ func (c UserChange) Validate() error {
 	return c.Update().Normalize().Validate()
 }
 
+// OrganizationRef names another organization of the environment.
+type OrganizationRef struct {
+	ID   identity.OrganizationID `json:"id" db:"id"`
+	Name string                  `json:"name" db:"name"`
+}
+
 // Role is a role an organization administrator may see and assign.
 type Role struct {
 	ID          identity.RoleID     `json:"id" db:"id"`

@@ -84,6 +84,9 @@ func (f *fakeEvents) List(_ context.Context, _ identity.EnvironmentID, filter au
 	}
 	return f.listed, nil
 }
+func (f *fakeEvents) Parties(_ context.Context, _ identity.EnvironmentID, filter auditlog.PartyFilter, _ int) ([]auditlog.Party, error) {
+	return []auditlog.Party{{Type: filter.Role, ID: filter.Search}}, nil
+}
 func (f *fakeEvents) Prune(_ context.Context, _ time.Time, batch int) (int, error) {
 	return f.pruned, nil
 }
@@ -292,6 +295,17 @@ func TestExportBatches(t *testing.T) {
 	stop := errors.New("stop")
 	if err := f.svc.Export(context.Background(), f.env, auditlog.Filter{}, func(auditlog.Event) error { return stop }); !errors.Is(err, stop) {
 		t.Fatalf("write error lost: %v", err)
+	}
+}
+
+func TestPartiesChecksTheFilter(t *testing.T) {
+	f := newFixture()
+	if _, err := f.svc.Parties(context.Background(), f.env, auditlog.PartyFilter{Role: "both"}, 0); err == nil {
+		t.Fatal("unknown role accepted")
+	}
+	out, err := f.svc.Parties(context.Background(), f.env, auditlog.PartyFilter{Role: auditlog.RoleActor, Search: " ana "}, 0)
+	if err != nil || len(out) != 1 || out[0].ID != "ana" {
+		t.Fatalf("parties = %v %v", out, err)
 	}
 }
 

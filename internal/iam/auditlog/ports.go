@@ -56,6 +56,9 @@ type EventQueries interface {
 	// Export reads the matching events oldest first, from filter.After, in
 	// batches, until the newest; write's error stops it.
 	Export(ctx context.Context, environment identity.EnvironmentID, filter Filter, write func(Event) error) error
+	// Parties lists who acted, or what was acted on, in the newest
+	// PartyWindow events: what a filter by actor or target can choose.
+	Parties(ctx context.Context, environment identity.EnvironmentID, filter PartyFilter, limit int) ([]Party, error)
 }
 
 // EventRepository persists events. It writes nothing to IAMKit's own
@@ -72,6 +75,9 @@ type EventRepository interface {
 	// List pages by seq (keyset): oldest first from filter.After, else
 	// newest first below filter.Before.
 	List(ctx context.Context, environment identity.EnvironmentID, filter Filter, limit int) ([]Event, error)
+	// Parties lists the distinct actors or targets (without metadata) of
+	// the newest PartyWindow events, by name.
+	Parties(ctx context.Context, environment identity.EnvironmentID, filter PartyFilter, limit int) ([]Party, error)
 	// Prune deletes up to batch events created before cutoff in one
 	// transaction and reports how many.
 	Prune(ctx context.Context, cutoff time.Time, batch int) (int, error)

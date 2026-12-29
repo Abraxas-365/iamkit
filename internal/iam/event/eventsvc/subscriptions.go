@@ -121,7 +121,7 @@ func (s *Subscriptions) Replay(ctx context.Context, m event.Mutation, subscripti
 		return 0, err
 	}
 	m.Target = subscription.String()
-	return s.repository.Replay(ctx, m, subscription, input.From)
+	return s.repository.Replay(ctx, m, subscription, input)
 }
 
 func (s *Subscriptions) RetryDelivery(ctx context.Context, m event.Mutation, subscription identity.SubscriptionID, delivery int64) error {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Abraxas-365/iamkit/internal/iam/auditlog"
 	"github.com/Abraxas-365/iamkit/internal/identity"
+	"github.com/Abraxas-365/iamkit/internal/query"
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
 )
@@ -189,6 +190,45 @@ func (r *Events) List(ctx context.Context, environment identity.EnvironmentID, f
 	out := make([]auditlog.Event, len(rows))
 	for i, row := range rows {
 		out[i] = row.toDomain()
+	}
+	return out, nil
+}
+
+// Parties reads a bounded window of the newest events: the distinct parties
+// of the whole log would scan all of it. A party renamed between events is
+// listed once, with its latest name.
+func (r *Events) Parties(ctx context.Context, environment identity.EnvironmentID, f auditlog.PartyFilter, limit int) ([]auditlog.Party, error) {
+	args := []any{environment}
+	scope := "environment_id=$1"
+	if !f.Organization.IsZero() {
+		args = append(args, f.Organization)
+		scope += " AND organization_id=$2"
+	}
+	from := "SELECT seq, actor AS party FROM recent"
+	if f.Role == auditlog.RoleTarget {
+		from = "SELECT r.seq, t.party FROM recent r, jsonb_array_elements(r.targets) AS t(party)"
+	}
+	match := ""
+	if like := query.EscapeLike(f.Search); like != "" {
+		args = append(args, like)
+		match = fmt.Sprintf(" WHERE name ILIKE $%[1]d OR type ILIKE $%[1]d OR id ILIKE $%[1]d", len(args))
+	}
+	rows := []struct {
+		Type string `db:"type"`
+		ID   string `db:"id"`
+		Name string `db:"name"`
+	}{}
+	q := fmt.Sprintf(`WITH recent AS (SELECT seq, actor, targets FROM audit_log_events WHERE %s ORDER BY seq DESC LIMIT %d),
+		found AS (%s),
+		parties AS (SELECT DISTINCT ON (party->>'type', party->>'id') party->>'type' AS type, party->>'id' AS id, coalesce(party->>'name','') AS name
+			FROM found ORDER BY party->>'type', party->>'id', seq DESC)
+		SELECT type, id, name FROM parties%s ORDER BY lower(coalesce(nullif(name,''),id)), type, id LIMIT %d`, scope, auditlog.PartyWindow, from, match, limit)
+	if err := r.db.SelectContext(ctx, &rows, q, args...); err != nil {
+		return nil, failure(err)
+	}
+	out := make([]auditlog.Party, len(rows))
+	for i, row := range rows {
+		out[i] = auditlog.Party{Type: row.Type, ID: row.ID, Name: row.Name}
 	}
 	return out, nil
 }

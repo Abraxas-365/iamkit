@@ -79,13 +79,13 @@ export default function MembersPage() {
     <div className="flex flex-wrap items-center gap-2">
       <div className="w-64">
         <SearchSelect
-          key={managerFilter || '__empty__'}
-          name="manager_filter"
+          aria-label={t('Filter by manager…')}
           path={path}
+          resolve={(id, signal) => api.get(`${base}/users/${id}`, signal)}
           mapItem={memberOption}
-          defaultValue={managerFilter}
+          value={managerFilter}
           placeholder={t('Filter by manager…')}
-          onChange={v => setManagerFilter(v)}
+          onChange={setManagerFilter}
         />
       </div>
       <select
@@ -198,19 +198,17 @@ function SetManagerDialog({ member, membersPath, profilePath, onClose, onSaved }
       <DialogDescription className="text-muted-foreground">{rich('Choose a manager for {{strong}} in this organization. Leave empty to remove the current manager.', { strong: <strong>{member.user_name}</strong> })}</DialogDescription>
       <div className="space-y-4">
         <div className="space-y-1.5">
-          <label className="text-sm font-medium">{t('Manager')}</label>
+          <label className="text-sm font-medium" htmlFor="member-manager">{t('Manager')}</label>
           <SearchSelect
-            name="manager_id"
+            id="member-manager"
             path={membersPath}
             mapItem={memberOption}
-            defaultValue={managerId}
+            defaultValue={member.manager_id ?? ''}
+            selectedLabel={member.manager_name ?? undefined}
             disabled={busy}
             placeholder={t('Search members…')}
             onChange={setManagerId}
           />
-          {managerId && <button type="button" className="text-xs text-muted-foreground hover:text-foreground" onClick={() => setManagerId('')}>
-            {t('Clear manager')}
-          </button>}
         </div>
         {error && <p className="text-sm text-destructive">{error}</p>}
         <div className="flex justify-end gap-2 border-t pt-4">

@@ -7,12 +7,13 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { Input } from '@/components/ui/input'
 import { RowActions } from '@/components/ui/menu'
 import { PaginationBar } from '@/components/ui/pagination-bar'
+import { SearchSelect, type SearchItem } from '@/components/ui/search-select'
 import { Avatar } from '@/components/library/avatar'
 import { UserState } from '@/components/library/user-state'
 import { ConfirmDialog, CopyField, DataTable, DetailSection, EmptyState, ErrorState, FormDialog, PageHeader, Status, SwitchField, Time } from '@/components/library/patterns'
 import { DomainJoinPanel, type DomainJoinTransport } from '@/components/library/domain-join'
 import { describeAction } from '@/pages/activity'
-import { CreateConnectionDialog, providerLabel, type ConnectionTransport } from '@/pages/federation-connection-form'
+import { CreateConnectionDialog, loginClientOption, providerLabel, type ConnectionTransport } from '@/pages/federation-connection-form'
 import { GuidedSetupDialog, type GuidedTransport } from '@/components/library/idp-guides/wizard'
 import { ScimGuides } from '@/components/library/idp-guides/guide-view'
 import { OrganizationPasswordRequirements, type PasswordRequirements, type RequirementsStore } from '@/pages/organization-password'
@@ -20,6 +21,7 @@ import { message } from '@/lib/utils'
 import { SetupLinksPanel, type SetupLink, type IssuedSetupLink, type SetupTransport } from '@/components/library/setup-links'
 import { OWNER, useAdmin } from './context'
 import type { Page } from './session'
+import { portalSource } from './source'
 import { rich, t } from '@/lib/i18n'
 
 // Wire shapes of /organizations/:organization/admin (see
@@ -147,10 +149,11 @@ export function MembersPage() {
   </>
 }
 
+const roleOption = (item: SearchItem) => ({ id: String(item.id), label: `${item.name} — ${item.resource_name}` })
+
 function MemberRoles({ member, onClose }: { member: Member; onClose: () => void }) {
   const { client, can } = useAdmin()
   const assigned = usePortalList<Assignment>(`/members/${member.user_id}/roles`)
-  const available = usePortalList<Role>('/roles')
   const [role, setRole] = useState('')
   const assign = can('iam:org:roles:assign')
   const held = new Set(assigned.data.map(a => a.role_id))
@@ -165,10 +168,8 @@ function MemberRoles({ member, onClose }: { member: Member; onClose: () => void 
       try { await client.post('/role-assignments', { user_id: member.user_id, role_id: role }); toast.success(t('Role assigned')); setRole(''); assigned.reload() } catch (err) { toast.error(message(err)) }
     }}>
       <label className="sr-only" htmlFor="assign-role">{t('Role')}</label>
-      <select id="assign-role" className="h-8 min-w-60 rounded-lg border bg-transparent px-2 text-sm" value={role} onChange={e => setRole(e.target.value)}>
-        <option value="">{t('Choose a role…')}</option>
-        {available.data.filter(r => !held.has(r.id)).map(r => <option key={r.id} value={r.id}>{r.name} — {r.resource_name}</option>)}
-      </select>
+      <div className="w-72"><SearchSelect id="assign-role" {...portalSource(client, '/roles')} value={role} placeholder={t('Choose a role…')} onChange={setRole}
+        mapItem={item => ({ ...roleOption(item), ...(held.has(String(item.id)) && { disabled: true, hint: t('Assigned') }) })} /></div>
       <Button type="submit" size="sm" disabled={!role}><Plus /> {t('Assign')}</Button>
     </form>}
   </DetailSection>
@@ -207,7 +208,6 @@ export function UsersPage() {
 export function InvitationsPage() {
   const { client, can } = useAdmin()
   const list = usePortalList<Invitation>('/invitations')
-  const roles = usePortalList<Role>(can('iam:org:roles:assign') ? '/roles' : null)
   const [inviting, setInviting] = useState(false)
   const [issued, setIssued] = useState<Issued | null>(null)
   const write = can('iam:org:invitations:write')
@@ -227,7 +227,7 @@ export function InvitationsPage() {
         ]} /> : null,
       ])} />
     {inviting && <FormDialog title={t('Invite someone')} description={t('They receive a link to join your organization.')} submitLabel={t('Invite')} success={t('Invitation created')} onClose={() => setInviting(false)}
-      fields={[{ name: 'email', label: t('Email'), type: 'email' }, ...(roles.data.length ? [{ name: 'role_id', label: t('Role'), type: 'dropdown' as const, optional: true, options: [{ value: '', label: t('No role') }, ...roles.data.map(r => ({ value: r.id, label: `${r.name} — ${r.resource_name}` }))] }] : [])]}
+      fields={[{ name: 'email', label: t('Email'), type: 'email' }, ...(can('iam:org:roles:assign') ? [{ name: 'role_id', label: t('Role'), type: 'select' as const, optional: true, source: { ...portalSource(client, '/roles', roleOption), placeholder: t('No role') } }] : [])]}
       submit={async d => { setIssued(await client.post<Issued>('/invitations', { email: d.email, role_ids: d.role_id ? [d.role_id] : [] })); list.reload() }} />}
   </>
 }
@@ -250,7 +250,7 @@ function DomainJoin() {
   const { client, can } = useAdmin()
   const org = useResource<Organization>('')
   const transport = useMemo<DomainJoinTransport>(() => ({
-    groups: signal => client.get<Page<{ id: string; name: string }>>('/groups?limit=100', signal).then(r => r.items ?? []),
+    groups: portalSource(client, '/groups'),
     domains: signal => client.get<Page<{ domain: string; verified: boolean }>>('/domains?limit=100', signal).then(r => r.items ?? []),
     save: async body => { await client.patch('', body) },
   }), [client])
@@ -303,7 +303,8 @@ export function ConnectionsPage() {
   const transport = useMemo<ConnectionTransport>(() => ({
     domains: signal => client.get<Page<{ domain: string; verified: boolean }>>('/domains?limit=100', signal).then(r => r.items),
     create: body => client.post('/connections', body),
-    groups: signal => client.get<Page<{ id: string; name: string }>>('/groups?limit=100', signal).then(r => r.items),
+    groups: portalSource(client, '/groups'),
+    loginClients: { ...portalSource(client, '/login-clients', loginClientOption), prompt: t('No application accepts sign-ins started at the identity provider yet.') },
   }), [client])
   const organization = { id: claims.organization_id ?? '', name: setup?.organization_name || 'your organization' }
   return <>
@@ -452,7 +453,14 @@ export function ResourcesPage() {
         rows={received.data.map(g => [g.resource_name, <Time value={g.created_at} />])} />
     </DetailSection>
     {granting && <FormDialog title={t('Share a resource')} description={t('The organization\'s members can then get the resource\'s roles.')} submitLabel={t('Share')} success={t('Resource shared')} onClose={() => setGranting(false)}
-      fields={[{ name: 'resource_id', label: t('Resource'), type: 'dropdown', options: owned.data.map(r => ({ value: r.id, label: r.name })) }, { name: 'organization_id', label: t('Organization ID'), hint: t('Ask the other organization for its ID.') }]}
+      fields={[{ name: 'resource_id', label: t('Resource'), type: 'select', source: portalSource(client, '/resources') }, {
+        // Organizations are not listed to each other: one is found by its whole verified domain.
+        name: 'organization_id', label: t('Organization'), type: 'select', hint: t('Type the whole verified domain of the other organization.'),
+        source: {
+          placeholder: t('e.g. example.com'), prompt: t('Type a verified domain to find its organization.'),
+          load: async (domain, signal) => domain ? (await client.get<{ items: SearchItem[] }>(`/organization-lookup?${new URLSearchParams({ domain })}`, signal)).items : [],
+        },
+      }]}
       submit={async d => { await client.put('/resource-grants', { resource_id: d.resource_id, organization_id: d.organization_id }); grants.reload() }} />}
   </>
 }

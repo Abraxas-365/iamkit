@@ -82,6 +82,18 @@ func (h *Handler) auditLogs(c *fiber.Ctx) error {
 	return c.JSON(out)
 }
 
+// auditLogParties lists who acted (role=actor) or what was acted on
+// (role=target) in the organization's recent events. Query: role, search,
+// limit (≤ 200).
+func (h *Handler) auditLogParties(c *fiber.Ctx) error {
+	filter := auditlog.PartyFilter{Role: c.Query("role"), Search: c.Query("search")}
+	out, err := h.queries.AuditLogParties(c.UserContext(), principal(c), filter, c.QueryInt("limit"))
+	if err != nil {
+		return err
+	}
+	return c.JSON(fiber.Map{"items": out})
+}
+
 // exportAuditLogs streams the organization's events oldest first as NDJSON
 // or CSV (query format, default ndjson; the filters of the list, without
 // before).

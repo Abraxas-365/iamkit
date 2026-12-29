@@ -68,8 +68,8 @@ type SubscriptionCommands interface {
 	// RotateSecret issues a new secret; the old one keeps signing for
 	// config.EventWebhookSecretOverlap.
 	RotateSecret(ctx context.Context, m Mutation, subscription identity.SubscriptionID) (SubscriptionSecret, error)
-	// Replay queues the matching events from input.From again and returns
-	// how many.
+	// Replay queues the matching events from input.From (or input.Since)
+	// again and returns how many.
 	Replay(ctx context.Context, m Mutation, subscription identity.SubscriptionID, input Replay) (int, error)
 	// RetryDelivery queues a failed delivery again.
 	RetryDelivery(ctx context.Context, m Mutation, subscription identity.SubscriptionID, delivery int64) error
@@ -104,7 +104,7 @@ type SubscriptionRepository interface {
 	FindSubscription(ctx context.Context, environment identity.EnvironmentID, subscription identity.SubscriptionID) (Subscription, error)
 	// SubscriptionSecrets returns the sealed secrets that sign now.
 	SubscriptionSecrets(ctx context.Context, environment identity.EnvironmentID, subscription identity.SubscriptionID) (url string, sealed []string, err error)
-	Replay(ctx context.Context, m Mutation, subscription identity.SubscriptionID, from int64) (int, error)
+	Replay(ctx context.Context, m Mutation, subscription identity.SubscriptionID, input Replay) (int, error)
 	RetryDelivery(ctx context.Context, m Mutation, subscription identity.SubscriptionID, delivery int64) error
 	ListDeliveries(ctx context.Context, environment identity.EnvironmentID, subscription identity.SubscriptionID, filter DeliveryFilter, page query.Pagination) (query.Paginated[Delivery], error)
 

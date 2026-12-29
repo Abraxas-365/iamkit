@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { PaginationBar } from '@/components/ui/pagination-bar'
-import { EmptyState, ErrorState, PageHeader, selectClass } from '@/components/library/patterns'
+import { SearchSelect } from '@/components/ui/search-select'
+import { EmptyState, ErrorState, PageHeader } from '@/components/library/patterns'
 import { ExpiryField, IssuedKeyDialog, KeysTable, PermissionChecks, RevokeKeyDialog, useExpiry, type APIKey, type IssuedKey, type KeyOptions } from '@/components/library/api-keys'
 import { cn, message } from '@/lib/utils'
 import { useAdmin } from './context'
@@ -144,10 +145,7 @@ function CreateKey({ options, onClose, onCreated }: { options: KeyOptions; onClo
         </div>
         <div className="space-y-1.5">
           <label className="text-sm font-medium" htmlFor={`${id}-res`}>{t('Resource')}</label>
-          <select id={`${id}-res`} className={selectClass} required value={resource} disabled={busy} onChange={e => { setResource(e.target.value); setPermissions([]) }}>
-            <option value="">{t('Choose a resource')}</option>
-            {options.resources.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
+          <SearchSelect id={`${id}-res`} options={options.resources.map(r => ({ id: r.id, label: r.name }))} required value={resource} disabled={busy} placeholder={t('Choose a resource')} onChange={value => { setResource(value); setPermissions([]) }} />
           {options.resources.length === 0 && <p className="text-xs text-muted-foreground">{t('No resource lets you create keys yet.')}</p>}
         </div>
         {chosen && <PermissionChecks available={chosen.permissions} selected={permissions} onChange={setPermissions} disabled={busy} />}

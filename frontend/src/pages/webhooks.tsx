@@ -174,10 +174,10 @@ export function WebhookDetailPage() {
       { name: 'types', label: t('Events'), type: 'list', optional: true, value: sub.types.join(', '), hint: typesHint },
     ]} onClose={() => setEditing(false)} submit={async v => { await api.patch(path, { name: v.name, url: v.url, types: splitList(v.types) }); load() }} />}
     {rotating && <ConfirmDialog title={t('Rotate the signing secret?')} description={t('A new secret is generated and shown once. Both secrets sign requests for the next 24 hours.')} confirmLabel={t('Rotate')} onClose={() => setRotating(false)} confirm={async () => { setSecret(await api.post<Secret>(`${path}/rotate-secret`, {})); load() }} />}
-    {replaying && <FormDialog title={t('Replay events')} description={t('Queue the events this webhook subscribes to again, starting at an event id (see the event log).')} submitLabel={t('Replay')} success="" fields={[
-      { name: 'from', label: t('From event id') },
+    {replaying && <FormDialog title={t('Replay events')} description={t('Queue the events this webhook subscribes to again, from a date and time on.')} submitLabel={t('Replay')} success="" fields={[
+      { name: 'since', label: t('Events since'), type: 'datetime-local', hint: t('In your local time.') },
     ]} onClose={() => setReplaying(false)} submit={async v => {
-      const out = await api.post<{ queued: number }>(`${path}/replay`, { from: Number(v.from) })
+      const out = await api.post<{ queued: number }>(`${path}/replay`, { since: new Date(String(v.since)).toISOString() })
       toast.success(t('{{count}} events queued', { count: out.queued })); deliveries.reload(); load()
     }} />}
     {secret && <SigningSecret secret={secret} onClose={() => setSecret(null)} />}

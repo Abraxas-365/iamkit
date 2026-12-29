@@ -68,6 +68,7 @@ beforeEach(() => {
       const items = rest.slice(0, 2)
       return Response.json({ items, ...(rest.length > 2 && { next: items[items.length - 1].id }) })
     }
+    if (path === `${env}/users`) return Response.json(page([{ id: 'user-1', email: 'ana@example.com', name: 'Ana', active: true }]))
     if (path === `${env}/users/user-1`) return Response.json({ id: 'user-1', email: 'ana@example.com', name: 'Ana', active: true, state: 'active', kind: 'human', created_at: '2026-01-01T00:00:00Z' })
     if (path === `${env}/users/user-1/factors`) return Response.json({ factors: [], recovery_codes_remaining: 0 })
     if (path === `${env}/users/user-1/devices`) return Response.json({ items: [{ first_seen_at: '2026-01-01T00:00:00Z', last_seen_at: '2026-01-02T00:00:00Z', last_ip: '198.51.100.9', last_country: 'PE', user_agent: 'Mozilla/5.0 (X11; Linux x86_64; rv:120.0) Gecko/20100101 Firefox/120.0' }] })
@@ -279,7 +280,8 @@ it('lists sign-in attempts with filters, keyset paging and a detail drawer', asy
   await u.selectOptions(screen.getByLabelText('Filter by detection'), 'ip_velocity')
   await u.type(screen.getByLabelText('Filter by country'), 'pe')
   await u.type(screen.getByLabelText('Filter by IP address'), '198.51.100.7')
-  await u.type(screen.getByLabelText('Filter by user ID'), 'user-1')
+  await u.click(screen.getByLabelText('Filter by user'))
+  await u.click(await screen.findByRole('option', { name: 'Ana (ana@example.com)' }))
   await waitFor(() => {
     const last = String(fetchMock.mock.calls.filter(c => String(c[0]).includes('sign-in-attempts')).at(-1)![0])
     const q = new URLSearchParams(last.split('?')[1])

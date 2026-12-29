@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { DetailSection, SwitchField, selectClass } from '@/components/library/patterns'
+import { SearchSelect, type SearchSource } from '@/components/ui/search-select'
+import { DetailSection, SwitchField } from '@/components/library/patterns'
 import { message } from '@/lib/utils'
 import { t } from '@/lib/i18n'
 
@@ -9,7 +10,7 @@ export interface DomainJoinSettings { domain_join: boolean; domain_join_group_id
 /** DomainJoinTransport is where the setting lives: the management API for
  * the console, the organization's /admin routes for the portal. */
 export interface DomainJoinTransport {
-  groups: (signal: AbortSignal) => Promise<{ id: string; name: string }[]>
+  groups: SearchSource
   domains: (signal: AbortSignal) => Promise<{ domain: string; verified: boolean }[]>
   save: (body: { domain_join?: boolean; domain_join_group_id?: string }) => Promise<void>
 }
@@ -18,12 +19,10 @@ export interface DomainJoinTransport {
  * whose verified email is on one of the organization's verified domains
  * become members when they sign in, with the chosen group's roles. */
 export function DomainJoinPanel({ transport, settings, canWrite, reload }: { transport: DomainJoinTransport; settings: Partial<DomainJoinSettings>; canWrite: boolean; reload: () => void }) {
-  const [groups, setGroups] = useState<{ id: string; name: string }[]>([])
   const [domains, setDomains] = useState<{ domain: string; verified: boolean }[]>([])
   const [busy, setBusy] = useState(false)
   useEffect(() => {
     const ctrl = new AbortController()
-    transport.groups(ctrl.signal).then(setGroups).catch(() => {})
     transport.domains(ctrl.signal).then(setDomains).catch(() => {})
     return () => ctrl.abort()
   }, [transport])
@@ -40,10 +39,7 @@ export function DomainJoinPanel({ transport, settings, canWrite, reload }: { tra
         checked={enabled} disabled={!canWrite || busy} onCheckedChange={v => save({ domain_join: v }, v ? t('Domain join turned on') : t('Domain join turned off'))} />
       <div className="space-y-1.5">
         <label htmlFor="domain-join-group" className="text-sm font-medium">{t('Group for new members')}</label>
-        <select id="domain-join-group" className={selectClass} value={group} disabled={!canWrite || busy} onChange={e => save({ domain_join_group_id: e.target.value }, t('Domain join group saved'))}>
-          <option value="">{t('No group (membership only)')}</option>
-          {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
-        </select>
+        <SearchSelect id="domain-join-group" {...transport.groups} value={group} disabled={!canWrite || busy} placeholder={t('No group (membership only)')} onChange={id => save({ domain_join_group_id: id }, t('Domain join group saved'))} />
         <p className="text-xs text-muted-foreground">{t('New members get this group\'s roles. Only groups you manage can be chosen, not directory (SCIM) groups.')}</p>
       </div>
     </div>
