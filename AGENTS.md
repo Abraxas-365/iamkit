@@ -4,6 +4,10 @@ This document is the single source of truth for architectural decisions.
 Every rule here reflects code that compiles and ships today. Do not add
 aspirational patterns — update this file when the code changes.
 
+License: AGPL-3.0 (`LICENSE`), except `sdk/`, every `clients/*` package,
+`examples/` and `docs/examples/`, which carry their own Apache-2.0 `LICENSE`.
+A new SDK package needs that file and `Apache-2.0` in its manifest.
+
 ---
 
 ## Project Structure

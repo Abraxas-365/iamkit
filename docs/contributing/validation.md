@@ -6,7 +6,7 @@ unpublished registry artifact or third-party account.
 
 ## Current documentation review — 2026-10-12
 
-The documentation was checked against the phase-8 source baseline `649647a`,
+The documentation was checked against the phase-8 source baseline `dd5b13e`,
 including reader-facing repository and SDK READMEs. Corrections cover credential
 boundaries, SDK examples, federation/LDAP behavior, SAML logout, configuration,
 worker jobs and operational instructions. Source review is not a guarantee of

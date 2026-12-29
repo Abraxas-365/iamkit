@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Typed client for the IAMKit HTTP API, generated from its OpenAPI document",
   "type": "module",
-  "license": "SEE LICENSE IN ../../README.md",
+  "license": "Apache-2.0",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

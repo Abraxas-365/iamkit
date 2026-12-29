@@ -507,4 +507,10 @@ not use development data. Current references: [Go SDK](sdk/README.md),
 
 ## License
 
-No license has been published for IAMKit yet.
+Copyright (C) 2026 the IAMKit authors.
+
+- The server, console, CLI and everything not listed below:
+  [AGPL-3.0](LICENSE).
+- The SDKs ([`sdk/`](sdk/LICENSE), [`clients/`](clients/)) and the example code
+  ([`examples/`](examples/LICENSE), [`docs/examples/`](docs/examples/LICENSE)):
+  [Apache-2.0](sdk/LICENSE), so your application keeps its own license.

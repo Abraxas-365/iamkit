@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Browser sign-in flows for custom IAMKit sign-in UIs: authorize tickets, password, codes, MFA, passkeys, federation, invitations, completing the authorization",
   "type": "module",
-  "license": "SEE LICENSE IN ../../README.md",
+  "license": "Apache-2.0",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

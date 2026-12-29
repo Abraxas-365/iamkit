@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Server-side IAMKit SDK for Python: access token verification (JWKS or introspection), OAuth/OIDC client flows, webhook and action verification, API key validation and a thin management client (sync and async)"
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "SEE LICENSE IN ../../README.md" }
+license = { text = "Apache-2.0" }
 keywords = ["iamkit", "iam", "oauth", "oidc", "jwt", "webhooks"]
 classifiers = [
   "Programming Language :: Python :: 3",

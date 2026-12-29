@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Headless React hooks and unstyled components for custom IAMKit sign-in UIs and account widgets",
   "type": "module",
-  "license": "SEE LICENSE IN ../../README.md",
+  "license": "Apache-2.0",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

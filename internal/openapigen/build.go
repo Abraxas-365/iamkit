@@ -120,7 +120,7 @@ func Build(a *Analyzer, routes []Route, version string) (map[string]any, []strin
 			"title":       "IAMKit API",
 			"version":     version,
 			"description": "Generated from the server's routes and handlers (`make openapi`); the e2e suite validates every request and response it makes against it. Request bodies document every accepted field; required fields are checked by the server.",
-			"license":     map[string]any{"name": "See repository"},
+			"license":     map[string]any{"name": "AGPL-3.0-only", "url": "https://www.gnu.org/licenses/agpl-3.0.html"},
 		},
 		"paths": out,
 		"components": map[string]any{

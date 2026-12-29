@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "description": "Server-side IAMKit SDK for Node.js: access token verification (JWKS or introspection), OAuth/OIDC client flows, webhook and action verification, Express/Connect middleware and the typed management client",
   "type": "module",
-  "license": "SEE LICENSE IN ../../README.md",
+  "license": "Apache-2.0",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {

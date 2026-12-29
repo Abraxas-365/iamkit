@@ -4,6 +4,14 @@ Changes that can affect existing deployments, newest first. Each entry lists
 its **incompatible changes** first: what behaved differently before, and what
 to do about it.
 
+## Unreleased — License
+
+### Added
+
+- IAMKit is licensed under AGPL-3.0. The SDKs (`sdk/`, `clients/`) and the
+  example code are Apache-2.0, so an application that uses them keeps its own
+  license.
+
 ## Unreleased — Pick by name, never by ID
 
 ### Added
