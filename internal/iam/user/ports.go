@@ -151,6 +151,9 @@ type Queries interface {
 	// the x-iamkit-claim properties of the profile; for the phone scope
 	// phone_number and phone_number_verified (when a number is set).
 	Claims(ctx context.Context, environment identity.EnvironmentID, user identity.UserID, scopes []string) (map[string]json.RawMessage, error)
+	// ProfileClaims returns the x-iamkit-claim properties of the user's
+	// profile keyed by claim name (empty without a schema).
+	ProfileClaims(ctx context.Context, environment identity.EnvironmentID, user identity.UserID) (map[string]json.RawMessage, error)
 }
 
 type Repository interface {

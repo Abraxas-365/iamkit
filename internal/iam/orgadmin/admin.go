@@ -7,6 +7,7 @@
 package orgadmin
 
 import (
+	"encoding/json"
 	"slices"
 	"strings"
 	"time"
@@ -134,6 +135,14 @@ func (n NewUser) Create(organization identity.OrganizationID) user.Create {
 }
 
 func (n NewUser) Validate() error { return n.Create(identity.OrganizationID{}).Validate() }
+
+// User is a member as their organization's administrators read them: no
+// operator metadata and, of the profile, only the attributes the user
+// schema releases as claims.
+type User struct {
+	user.User
+	ProfileClaims map[string]json.RawMessage `json:"profile_claims"`
+}
 
 // UserChange edits a home user's record; metadata, the external ID, the home
 // organization and second-factor settings stay with operators.

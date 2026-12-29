@@ -6410,6 +6410,137 @@
         ],
         "type": "object"
       },
+      "OrgadminUser": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "avatar_url": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "email_verified": {
+            "type": "boolean"
+          },
+          "external_id": {
+            "type": "string"
+          },
+          "failed_logins": {
+            "type": "integer"
+          },
+          "home_organization_id": {
+            "description": "UUID (empty when unset)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "description": "UUID (empty when unset)",
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "last_signed_in_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "locked_until": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "metadata": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "otp_enabled": {
+            "type": "boolean"
+          },
+          "password_change_required": {
+            "type": "boolean"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "phone_verified": {
+            "type": "boolean"
+          },
+          "profile": {
+            "anyOf": [
+              {},
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "profile_claims": {
+            "additionalProperties": {
+              "anyOf": [
+                {},
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string"
+          },
+          "terms_accepted_at": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "username": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "active",
+          "avatar_url",
+          "email",
+          "email_verified",
+          "external_id",
+          "failed_logins",
+          "home_organization_id",
+          "id",
+          "kind",
+          "last_signed_in_at",
+          "metadata",
+          "name",
+          "otp_enabled",
+          "password_change_required",
+          "phone",
+          "phone_verified",
+          "profile",
+          "profile_claims",
+          "state",
+          "username"
+        ],
+        "type": "object"
+      },
       "Organization": {
         "properties": {
           "active": {
@@ -22544,7 +22675,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/User"
+                  "$ref": "#/components/schemas/OrgadminUser"
                 }
               }
             },

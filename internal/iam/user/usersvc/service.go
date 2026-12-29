@@ -3,6 +3,7 @@ package usersvc
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"slices"
 	"strings"
 
@@ -436,14 +437,16 @@ func (s *Service) Claims(ctx context.Context, environment identity.EnvironmentID
 	if found.Username != "" {
 		out["preferred_username"], _ = json.Marshal(found.Username)
 	}
-	all := map[string]json.RawMessage{}
-	_ = json.Unmarshal(profile, &all)
-	for _, p := range properties {
-		if value, ok := all[p.Name]; ok && p.Claim != "" {
-			out[p.Claim] = value
-		}
-	}
+	maps.Copy(out, user.ClaimedProfile(profile, properties))
 	return out, nil
+}
+
+func (s *Service) ProfileClaims(ctx context.Context, environment identity.EnvironmentID, id identity.UserID) (map[string]json.RawMessage, error) {
+	profile, properties, err := s.annotated(ctx, environment, id)
+	if err != nil {
+		return nil, err
+	}
+	return user.ClaimedProfile(profile, properties), nil
 }
 
 var _ user.Commands = (*Service)(nil)

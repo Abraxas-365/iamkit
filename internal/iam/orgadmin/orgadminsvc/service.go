@@ -226,16 +226,23 @@ func (s *Service) Users(ctx context.Context, p orgadmin.Principal, filter user.F
 	return out, err
 }
 
-func (s *Service) User(ctx context.Context, p orgadmin.Principal, u identity.UserID) (user.User, error) {
+func (s *Service) User(ctx context.Context, p orgadmin.Principal, u identity.UserID) (orgadmin.User, error) {
 	if err := p.Require(authorization.PermOrgMembersRead); err != nil {
-		return user.User{}, err
+		return orgadmin.User{}, err
 	}
 	if err := s.member(ctx, p, u); err != nil {
-		return user.User{}, err
+		return orgadmin.User{}, err
 	}
 	found, err := s.d.UserQueries.Find(ctx, p.Environment, u)
-	found.Metadata = nil // operators' data
-	return found, err
+	if err != nil {
+		return orgadmin.User{}, err
+	}
+	claims, err := s.d.UserQueries.ProfileClaims(ctx, p.Environment, u)
+	if err != nil {
+		return orgadmin.User{}, err
+	}
+	found.Metadata, found.Profile = nil, nil // operators' data
+	return orgadmin.User{User: found, ProfileClaims: claims}, nil
 }
 
 // CreateUser creates a user homed in (and a member of) the organization.

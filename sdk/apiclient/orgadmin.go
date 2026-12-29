@@ -96,6 +96,10 @@ type OrgUser struct {
 	Active             bool   `json:"active"`
 	State              string `json:"state,omitempty"`
 	HomeOrganizationID string `json:"home_organization_id,omitempty"`
+	// ProfileClaims are the user's profile attributes that the user schema
+	// releases as claims (x-iamkit-claim), keyed by claim name; set on User
+	// only.
+	ProfileClaims map[string]any `json:"profile_claims,omitempty"`
 }
 
 // CreateOrgUser creates a user homed in (and a member of) the organization.

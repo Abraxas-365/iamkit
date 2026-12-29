@@ -232,6 +232,20 @@ func SelfSchema(schema, profile json.RawMessage, writable []string) (json.RawMes
 	return out, nil
 }
 
+// ClaimedProfile keeps the profile values of properties with x-iamkit-claim,
+// keyed by claim name.
+func ClaimedProfile(profile json.RawMessage, properties []Property) map[string]json.RawMessage {
+	object := map[string]json.RawMessage{}
+	_ = json.Unmarshal(profile, &object)
+	out := map[string]json.RawMessage{}
+	for _, p := range properties {
+		if value, ok := object[p.Name]; ok && p.Claim != "" {
+			out[p.Claim] = value
+		}
+	}
+	return out
+}
+
 // PickProfile keeps only the named keys of a profile.
 func PickProfile(profile json.RawMessage, keys []string) map[string]json.RawMessage {
 	object := map[string]json.RawMessage{}

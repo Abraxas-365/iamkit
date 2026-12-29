@@ -131,10 +131,11 @@ func TestUserMetadataAndProfiles(t *testing.T) {
 		return nil
 	}
 	members := "/organizations/" + e.Org + "/members"
+	adminToken := e.orgAdminToken(e.Org, e.AliceEmail)
 	for _, list := range []struct{ token, path string }{
 		{e.Owner, e.Base + members},
 		{e.scopedToken("iam:members:read"), api + members},
-		{e.orgAdminToken(e.Org, e.AliceEmail), api + "/organizations/" + e.Org + "/admin/members"},
+		{adminToken, api + "/organizations/" + e.Org + "/admin/members"},
 	} {
 		if got := memberClaims(list.token, list.path, e.Alice); len(got) != 2 || got["department"] != "eng" || got["team"] != "t-1" {
 			t.Fatalf("%s profile_claims = %v", list.path, got)
@@ -142,6 +143,12 @@ func TestUserMetadataAndProfiles(t *testing.T) {
 		if got := memberClaims(list.token, list.path, bare); len(got) != 0 {
 			t.Fatalf("%s profile_claims of an empty profile = %v", list.path, got)
 		}
+	}
+	// An organization administrator reading one user sees the same, never
+	// the operator-only attributes (cost_center) or the profile itself.
+	read := e.Must("GET", api+"/organizations/"+e.Org+"/admin/users/"+e.Alice, adminToken, nil, 200).JSON
+	if claims := read["profile_claims"].(map[string]any); read["profile"] != nil || read["metadata"] != nil || len(claims) != 2 || claims["team"] != "t-1" {
+		t.Fatalf("org admin user read = profile %v, metadata %v, profile_claims %v", read["profile"], read["metadata"], claims)
 	}
 
 	// x-iamkit-claim properties are released with the profile scope.

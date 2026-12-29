@@ -110,6 +110,11 @@ It is `{}` when the member has none of those attributes or there is no schema.
 Attributes without a claim are not in the list, so annotating one shows it to
 everyone who can read members.
 
+Organization administrators never see the rest of the profile: reading one
+user (`…/admin/users/:user`) answers `profile_claims` too, without `profile`
+or `metadata`. The profile belongs to the user across every organization they
+are a member of, and what is not released as a claim stays with operators.
+
 ## Profile at sign-up
 
 [Self-service sign-up](../sign-in/signup-and-onboarding.md#self-service-sign-up)

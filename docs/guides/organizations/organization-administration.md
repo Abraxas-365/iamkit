@@ -214,7 +214,9 @@ administrators cannot create one.
   `secret_env` (it would read server environment variables; send a sealed
   `client_secret` instead) or another organization as a connection's signup
   target, and cannot see or change other organizations' users, invitations,
-  domains or connections (404).
+  domains or connections (404). Of a user's profile they read only
+  [`profile_claims`](user-profiles.md#profile-claims-in-member-lists), never
+  `profile` or `metadata`.
 
 ## Resource grants (vendor organizations)
 

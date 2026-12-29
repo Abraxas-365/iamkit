@@ -2,6 +2,7 @@ package orgadminsvc
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/Abraxas-365/iamkit/internal/errx"
@@ -125,7 +126,10 @@ func (u *users) Find(_ context.Context, _ identity.EnvironmentID, id identity.Us
 	if id == guest {
 		home = otherOrg
 	}
-	return user.User{ID: id, HomeOrganization: &home, Metadata: []byte(`{"tier":"gold"}`)}, nil
+	return user.User{ID: id, HomeOrganization: &home, Metadata: []byte(`{"tier":"gold"}`), Profile: []byte(`{"band":"B7","team_code":"t-1"}`)}, nil
+}
+func (u *users) ProfileClaims(context.Context, identity.EnvironmentID, identity.UserID) (map[string]json.RawMessage, error) {
+	return map[string]json.RawMessage{"team": []byte(`"t-1"`)}, nil
 }
 
 type invitations struct {
@@ -305,8 +309,11 @@ func TestUserWritesOnlyForHomeUsers(t *testing.T) {
 	kind(t, f.UpdateUser(ctx, principal(manager, authorization.PermOrgMembersWrite), member, orgadmin.UserChange{Name: &name}), 403)
 
 	got, err := f.User(ctx, p, member)
-	if err != nil || got.Metadata != nil {
-		t.Fatalf("user read leaked operator metadata: %v %s", err, got.Metadata)
+	if err != nil || got.Metadata != nil || got.Profile != nil {
+		t.Fatalf("user read leaked operator data: %v %s %s", err, got.Metadata, got.Profile)
+	}
+	if string(got.ProfileClaims["team"]) != `"t-1"` || len(got.ProfileClaims) != 1 {
+		t.Fatalf("profile_claims = %v", got.ProfileClaims)
 	}
 
 	if _, err := f.CreateUser(ctx, p, orgadmin.NewUser{Email: "new@example.com", Name: "New"}); err != nil {

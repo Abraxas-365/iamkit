@@ -4,6 +4,17 @@ Changes that can affect existing deployments, newest first. Each entry lists
 its **incompatible changes** first: what behaved differently before, and what
 to do about it.
 
+## Unreleased — Organization administrators read profile claims only
+
+### Incompatible changes
+
+- **`GET …/admin/users/:user` no longer returns `profile`.** Organization
+  administrators saw a member's whole profile, operator-only attributes
+  included, even of users homed elsewhere. The answer now carries
+  `profile_claims` (the `x-iamkit-claim` attributes by claim name) instead. To
+  show an attribute to organization administrators, annotate it with
+  `x-iamkit-claim`; operators still read the whole profile.
+
 ## Unreleased — Session length per environment
 
 ### Added

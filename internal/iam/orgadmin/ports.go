@@ -93,8 +93,9 @@ type Queries interface {
 	Members(ctx context.Context, p Principal, filter organization.MemberFilter, page query.Pagination) (query.Paginated[organization.MemberView], error)
 	// Users lists the users homed in the organization.
 	Users(ctx context.Context, p Principal, filter user.Filter, page query.Pagination) (query.Paginated[user.User], error)
-	// User reads a member of the organization (without operator metadata).
-	User(ctx context.Context, p Principal, user identity.UserID) (user.User, error)
+	// User reads a member of the organization: no operator metadata and only
+	// the claim-annotated profile attributes.
+	User(ctx context.Context, p Principal, user identity.UserID) (User, error)
 	// Roles lists the roles the organization's administrators can assign:
 	// the IAM resource's and those of owned or granted resources.
 	Roles(ctx context.Context, p Principal, page query.Pagination) (query.Paginated[Role], error)

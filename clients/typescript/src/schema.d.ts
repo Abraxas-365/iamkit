@@ -9814,6 +9814,37 @@ export interface components {
             id: string;
             target_id: string;
         };
+        OrgadminUser: {
+            active: boolean;
+            avatar_url: string;
+            email: string;
+            email_verified: boolean;
+            external_id: string;
+            failed_logins: number;
+            /** @description UUID (empty when unset) */
+            home_organization_id: string | null;
+            /** @description UUID (empty when unset) */
+            id: string;
+            kind: string;
+            /** Format: date-time */
+            last_signed_in_at: string | null;
+            /** Format: date-time */
+            locked_until?: string | null;
+            metadata: unknown | null;
+            name: string;
+            otp_enabled: boolean;
+            password_change_required: boolean;
+            phone: string;
+            phone_verified: boolean;
+            profile: unknown | null;
+            profile_claims: {
+                [key: string]: unknown | null;
+            } | null;
+            state: string;
+            /** Format: date-time */
+            terms_accepted_at?: string | null;
+            username: string;
+        };
         Organization: {
             active: boolean;
             allow_email_code: boolean;
@@ -17396,7 +17427,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["User"];
+                    "application/json": components["schemas"]["OrgadminUser"];
                 };
             };
             /** @description Client error */
