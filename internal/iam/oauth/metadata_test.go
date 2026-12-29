@@ -298,6 +298,7 @@ func TestPresetRedirects(t *testing.T) {
 		"cursor":      "http://localhost:8787/callback https://www.cursor.com/agents/mcp/oauth/callback",
 		"antigravity": "https://antigravity.google/oauth-callback",
 		"gemini_cli":  "http://localhost/oauth/callback",
+		"rness":       "http://127.0.0.1/callback",
 	} {
 		p, ok := FindPreset(key)
 		if !ok || strings.Join(p.Redirects, " ") != want || p.Network != NetworkLocal {
@@ -306,6 +307,9 @@ func TestPresetRedirects(t *testing.T) {
 	}
 	if p, _ := FindPreset("gemini_cli"); !p.LoopbackAnyPort {
 		t.Error("gemini_cli listens on a random port")
+	}
+	if p, _ := FindPreset("rness"); !p.LoopbackAnyPort {
+		t.Error("rness listens on a random port")
 	}
 	if p, _ := FindPreset("cursor"); !strings.Contains(p.Notes, "internet") {
 		t.Errorf("cursor must warn that the web callback needs public reachability: %q", p.Notes)
@@ -324,6 +328,7 @@ func TestPresets(t *testing.T) {
 		"cursor":      {PresetTemplate, NetworkLocal},
 		"antigravity": {PresetTemplate, NetworkLocal},
 		"gemini_cli":  {PresetTemplate, NetworkLocal},
+		"rness":       {PresetTemplate, NetworkLocal},
 	}
 	got := Presets(false)
 	if len(got) != len(want) {

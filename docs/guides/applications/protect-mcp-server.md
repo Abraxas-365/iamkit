@@ -229,17 +229,18 @@ server and IAMKit must be reachable from the internet.
 | Cursor | `cursor` | template | local (its web and cloud agents return to cursor.com: public) |
 | Antigravity | `antigravity` | template | local |
 | Gemini CLI | `gemini_cli` | template | local |
+| rness | `rness` | template | local |
 | MCP Inspector | `mcp_inspector` | template | local, development only |
 
 *Public* clients connect from their vendor's cloud, so your MCP server and
 IAMKit must be reachable from the internet; *local* clients run on the user's
 machine. See [Behind a VPN or on-premises](#behind-a-vpn-or-on-premises).
 
-### Templates: Cursor, Antigravity and Gemini CLI
+### Templates: Cursor, Antigravity, Gemini CLI and rness
 
 These tools do not publish a metadata document, so they need a client ID you
 create. `POST …/protected-resources/:id/client-templates {"preset": "cursor"}`
-(also `antigravity` and `gemini_cli`) creates a registered public client with
+(also `antigravity`, `gemini_cli` and `rness`) creates a registered public client with
 hosted login and the tool's known redirect URIs, and answers `201` with its
 `client.client_id` (`200` when the server already had one). `mcp_inspector` is
 offered only where the environment turns on the `development_clients`
@@ -284,6 +285,19 @@ the app):
       "oauth": { "clientId": "<client_id>" }
     }
   }
+}
+```
+
+rness, `~/.rness/plugins/invoices.lua` (`auth.client_id`; it picks a random
+port on `127.0.0.1`, which the template accepts). Then sign in with
+`/mcp login invoices`:
+
+```lua
+-- List it in ~/.rness/init.lua: { name = "invoices", file = "plugins/invoices.lua" }
+rness.mcp.connect {
+  name = "invoices",
+  url = "https://mcp.example.com/mcp",
+  auth = { client_id = "<client_id>" },
 }
 ```
 

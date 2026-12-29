@@ -454,7 +454,7 @@ func prClientsForgetCmd() *cobra.Command {
 func prClientsFromTemplateCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:     "from-template RESOURCE_ID PRESET",
-		Short:   "Create the fixed client of a template preset (cursor, antigravity, gemini_cli)",
+		Short:   "Create the fixed client of a template preset (cursor, antigravity, gemini_cli, rness)",
 		Example: `  iam protected-resources clients from-template RESOURCE_ID cursor`,
 		Args:    cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {

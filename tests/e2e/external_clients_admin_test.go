@@ -346,8 +346,17 @@ func TestAdmissionAllowlistAndPresets(t *testing.T) {
 	if p := e.browser().get(resourceAuthorize(id, url.Values{"redirect_uri": {"http://localhost:54871/other"}})); p.Status == 303 && strings.HasPrefix(p.Location, "/hosted/login") {
 		t.Fatalf("unregistered path accepted: %q", p.Location)
 	}
+	// rness listens on a free port of 127.0.0.1, not localhost.
+	rness := e.Must("POST", e.Base+"/protected-resources/"+protected+"/client-templates", e.Owner, fiber.Map{"preset": "rness"}, 201).JSON["client"].(map[string]any)["client_id"].(string)
+	port = "http://127.0.0.1:48213/callback"
+	b = e.browser()
+	form = codeForm(rness, b.signInTo(b.get(resourceAuthorize(rness, url.Values{"redirect_uri": {port}})), port))
+	form.Set("redirect_uri", port)
+	if status, out, _ := e.tokenCall(form, ""); status != 200 || out["refresh_token"] == nil {
+		t.Fatalf("rness client: %d %v", status, out)
+	}
 	e.Must("POST", e.Base+"/protected-resources/"+protected+"/client-templates", e.Owner, fiber.Map{"preset": "cursor"}, 201)
-	if n := e.count(`SELECT count(*) FROM oauth_clients WHERE protected_resource_id IS NULL AND preset<>'' AND public AND hosted_login`); n != 2 {
+	if n := e.count(`SELECT count(*) FROM oauth_clients WHERE protected_resource_id IS NULL AND preset<>'' AND public AND hosted_login`); n != 3 {
 		t.Fatalf("template clients = %d", n)
 	}
 

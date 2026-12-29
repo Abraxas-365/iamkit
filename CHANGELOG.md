@@ -4,6 +4,14 @@ Changes that can affect existing deployments, newest first. Each entry lists
 its **incompatible changes** first: what behaved differently before, and what
 to do about it.
 
+## Unreleased — rness client preset
+
+### Added
+
+- Client template `rness` for protected MCP servers: a public client that
+  returns to `http://127.0.0.1:<port>/callback`. The console shows the plugin
+  to paste, like it does for Cursor, Antigravity and Gemini CLI.
+
 ## Unreleased — License
 
 ### Added

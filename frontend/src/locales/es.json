@@ -311,7 +311,7 @@
   "Any email": "Cualquier correo",
   "Any member with a matching email.": "Cualquier miembro con un correo coincidente.",
   "Any outcome": "Cualquier resultado",
-  "Any port on localhost is accepted.": "Se acepta cualquier puerto en localhost.",
+  "Any local port is accepted.": "Se acepta cualquier puerto local.",
   "Any state": "Cualquier estado",
   "Any target": "Cualquier destino",
   "Any user": "Cualquier usuario",

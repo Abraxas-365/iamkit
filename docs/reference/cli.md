@@ -199,7 +199,7 @@ iam protected-resources clients approve ID CLIENT --expires 2027-01-31
 iam protected-resources clients block ID CLIENT        # ends its sessions and grants
 iam protected-resources clients unblock ID CLIENT
 iam protected-resources clients forget ID CLIENT
-iam protected-resources clients from-template ID cursor   # also antigravity, gemini_cli
+iam protected-resources clients from-template ID cursor   # also antigravity, gemini_cli, rness
 
 iam client-allowlist add --origin https://tools.example.com --path-prefix /oauth/
 iam client-allowlist add --preset claude_code

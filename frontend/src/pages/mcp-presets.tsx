@@ -34,12 +34,14 @@ export function clientSnippet(preset: string, serverName: string, serverUrl: str
     case 'cursor': return { file: '~/.cursor/mcp.json', code: json({ mcpServers: { [name]: { url: serverUrl, auth: { CLIENT_ID: clientId } } } }) }
     case 'gemini_cli': return { file: '~/.gemini/settings.json', code: json({ mcpServers: { [name]: { httpUrl: serverUrl, oauth: { enabled: true, clientId } } } }) }
     case 'antigravity': return { file: 'mcp_config.json', code: json({ mcpServers: { [name]: { serverUrl, oauth: { clientId } } } }) }
+    // JSON.stringify escapes a URL and an id the way a Lua string takes them.
+    case 'rness': return { file: `~/.rness/plugins/${name}.lua`, code: `-- List it in ~/.rness/init.lua: { name = "${name}", file = "plugins/${name}.lua" }\nrness.mcp.connect {\n  name = "${name}",\n  url = ${JSON.stringify(serverUrl)},\n  auth = { client_id = ${JSON.stringify(clientId)} },\n}` }
     default: return null
   }
 }
 
 /** TemplateClientDialog creates the fixed client of a template preset
- * (Cursor, Antigravity, Gemini CLI) at a protected resource and then shows its
+ * (Cursor, Antigravity, Gemini CLI, rness) at a protected resource and then shows its
  * client_id and the configuration snippet. `server` fixes the server; without
  * it the dialog asks which one. */
 export function TemplateClientDialog({ base, preset, server, onClose, onDone }: { base: string; preset: ClientPreset; server?: McpServer; onClose: () => void; onDone?: () => void }) {
@@ -67,7 +69,7 @@ export function TemplateClientDialog({ base, preset, server, onClose, onDone }: 
       </div>}
       {preset.redirect_uris && preset.redirect_uris.length > 0 && <div className="space-y-1">
         <p className="text-sm font-medium">{t('Redirect addresses')}</p>
-        <ul className="space-y-0.5 text-xs">{preset.redirect_uris.map(u => <li key={u}><code className="font-mono">{u}</code></li>)}{preset.loopback_any_port && <li className="text-muted-foreground">{t('Any port on localhost is accepted.')}</li>}</ul>
+        <ul className="space-y-0.5 text-xs">{preset.redirect_uris.map(u => <li key={u}><code className="font-mono">{u}</code></li>)}{preset.loopback_any_port && <li className="text-muted-foreground">{t('Any local port is accepted.')}</li>}</ul>
       </div>}
       {error && <ErrorState error={error} />}
       <div className="flex justify-end gap-2 border-t pt-4">

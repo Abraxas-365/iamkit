@@ -64,6 +64,8 @@ var claudeRanges = []string{"160.79.104.0/21"}
 //     docs/tools/mcp-server.md (http://localhost:<random-port>/oauth/callback,
 //     hence loopback_any_port).
 //   - mcp_inspector: https://github.com/modelcontextprotocol/inspector.
+//   - rness: the rness coding agent's MCP OAuth
+//     (http://127.0.0.1:<random-port>/callback, hence loopback_any_port).
 var presets = []Preset{
 	{Key: "claude_code", Name: "Claude Code", Mechanism: PresetMetadataDocument, MetadataURL: "https://claude.ai/oauth/claude-code-client-metadata", Network: NetworkLocal},
 	{Key: "claude", Name: "Claude (web and desktop)", Mechanism: PresetMetadataDocument, MetadataURL: "https://claude.ai/oauth/mcp-oauth-client-metadata", Network: NetworkPublic, SourceRanges: claudeRanges},
@@ -73,6 +75,7 @@ var presets = []Preset{
 	{Key: "cursor", Name: "Cursor", Mechanism: PresetTemplate, Redirects: []string{"http://localhost:8787/callback", "https://www.cursor.com/agents/mcp/oauth/callback"}, Network: NetworkLocal, Notes: "Give Cursor the client_id in its MCP configuration (auth.CLIENT_ID). Cursor on the desktop returns to localhost; Cursor's web and cloud agents return to cursor.com, so for those the MCP server and IAMKit must be reachable from the internet."},
 	{Key: "antigravity", Name: "Antigravity", Mechanism: PresetTemplate, Redirects: []string{"https://antigravity.google/oauth-callback"}, Network: NetworkLocal},
 	{Key: "gemini_cli", Name: "Gemini CLI", Mechanism: PresetTemplate, Redirects: []string{"http://localhost/oauth/callback"}, LoopbackAnyPort: true, Network: NetworkLocal, Notes: "Give Gemini CLI the client_id in its MCP server settings (oauth.clientId)."},
+	{Key: "rness", Name: "rness", Mechanism: PresetTemplate, Redirects: []string{"http://127.0.0.1/callback"}, LoopbackAnyPort: true, Network: NetworkLocal, Notes: "Give rness the client_id in the server's rness.mcp.connect call (auth.client_id)."},
 	{Key: "mcp_inspector", Name: "MCP Inspector", Mechanism: PresetTemplate, Redirects: []string{"http://localhost:6274/oauth/callback", "http://localhost:6274/oauth/callback/debug"}, Network: NetworkLocal, DevelopmentOnly: true},
 }
 
