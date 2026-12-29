@@ -313,12 +313,8 @@ func (t *authorization) Bind(ctx context.Context, session identity.SessionID, cl
 	// reused by a second authorization (custom sign-in UI) therefore never
 	// lends a resource's longer lifetime to a plain OIDC grant, nor more
 	// than the resource's to a resource grant.
-	window := config.SessionTTL
-	if lifetime > 0 {
-		window = lifetime
-	}
 	var deadline time.Time
-	err = t.tx.GetContext(ctx, &deadline, `SELECT LEAST(expires_at, created_at+($2::bigint*interval '1 millisecond')) FROM sessions WHERE id=$1`, session, window.Milliseconds())
+	err = t.tx.GetContext(ctx, &deadline, `SELECT LEAST(s.expires_at, s.created_at+(CASE WHEN $2::bigint>0 THEN $2::bigint ELSE COALESCE(p.session_max_ttl_seconds*1000,$3::bigint) END*interval '1 millisecond')) FROM sessions s LEFT JOIN sign_in_policies p ON p.environment_id=s.environment_id WHERE s.id=$1`, session, lifetime.Milliseconds(), config.SessionTTL.Milliseconds())
 	return deadline, lookup(err)
 }
 func (t *authorization) Consume(ctx context.Context, hash []byte) error {

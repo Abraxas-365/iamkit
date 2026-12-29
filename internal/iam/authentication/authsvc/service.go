@@ -497,11 +497,15 @@ func (s *Service) newSession(ctx context.Context, tx authentication.Transaction,
 			return out, err
 		}
 	}
-	expires := now.Add(config.SessionTTL)
+	policy, err := s.signInPolicy(ctx, boundary.EnvironmentID)
+	if err != nil {
+		return out, err
+	}
+	expires := now.Add(policy.SessionMax())
 	if err = tx.CreateSession(ctx, boundary, user, sessionID, now, expires, amr); err != nil {
 		return out, err
 	}
-	out.Refresh, err = s.saveRefresh(ctx, tx, user, sessionID, expires)
+	out.Refresh, err = s.saveRefresh(ctx, tx, user, sessionID, policy.RefreshExpiry(now, now, expires))
 	if err != nil {
 		return out, err
 	}
@@ -557,6 +561,10 @@ func (s *Service) Refresh(ctx context.Context, boundary authentication.Context, 
 	if boundary.Validate() != nil || !strings.HasPrefix(token, "ik_refresh_") {
 		return out, errx.Unauthorized("invalid refresh token")
 	}
+	policy, err := s.signInPolicy(ctx, boundary.EnvironmentID)
+	if err != nil {
+		return out, err
+	}
 	tx, err := s.repository.Begin(ctx)
 	if err != nil {
 		return out, err
@@ -578,6 +586,11 @@ func (s *Service) Refresh(ctx context.Context, boundary authentication.Context, 
 		}
 		return out, errx.Unauthorized("refresh token replay revoked session")
 	}
+	now := time.Now()
+	expires := policy.RefreshExpiry(now, row.Authenticated, row.Expires)
+	if !expires.After(now) {
+		return out, errx.Unauthorized("invalid refresh token")
+	}
 	out.Access, err = tx.Resolve(ctx, boundary, row.User)
 	if err != nil {
 		return out, err
@@ -586,7 +599,7 @@ func (s *Service) Refresh(ctx context.Context, boundary authentication.Context, 
 		return out, err
 	}
 	out.User, out.Session, out.AMR, out.Authenticated = row.User, row.ID, row.AMR, row.Authenticated
-	out.Refresh, err = s.saveRefresh(ctx, tx, row.User, row.ID, row.Expires)
+	out.Refresh, err = s.saveRefresh(ctx, tx, row.User, row.ID, expires)
 	if err != nil {
 		return out, err
 	}

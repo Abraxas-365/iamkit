@@ -28,7 +28,10 @@ const BcryptCost = 12
 const (
 	TokenTTL              = 15 * time.Minute // JWT (self-signed & ID tokens)
 	ImpersonationTokenTTL = 15 * time.Minute
-	SessionTTL            = 24 * time.Hour // End-user session / refresh token window
+	SessionTTL            = 24 * time.Hour // End-user session / refresh token window (an environment's sign-in policy may set its own)
+	SessionMinTTL         = 1 * time.Hour  // Shortest idle window a sign-in policy may set
+	SessionIdleCeiling    = 30 * 24 * time.Hour
+	SessionMaxCeiling     = 90 * 24 * time.Hour
 	OperatorSessionTTL    = 1 * time.Hour  // Operator (management) session
 	APIKeyTTL             = 24 * time.Hour // Bootstrap / recovery API key expiry
 	SessionCookieMaxAge   = 3600           // seconds — matches OperatorSessionTTL

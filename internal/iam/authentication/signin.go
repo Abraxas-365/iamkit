@@ -4,6 +4,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Abraxas-365/iamkit/internal/config"
 	"github.com/Abraxas-365/iamkit/internal/errx"
 	"github.com/Abraxas-365/iamkit/internal/identity"
 )
@@ -55,6 +56,13 @@ type SignInPolicy struct {
 	// (?waitlist=<token> is appended); empty: the email carries the token
 	// but no link. Omitted on update, the stored value is kept.
 	WaitlistSignupURL *string `json:"waitlist_signup_url" db:"waitlist_signup_url"`
+	// SessionIdleTTLSeconds is how long a user session lasts without being
+	// refreshed and SessionMaxTTLSeconds how long it lasts in all, from the
+	// sign-in (24 hours both by default). Sessions of a protected resource
+	// follow the resource's own. Omitted on update, the stored values are
+	// kept.
+	SessionIdleTTLSeconds *int64 `json:"session_idle_ttl_seconds" db:"session_idle_ttl_seconds"`
+	SessionMaxTTLSeconds  *int64 `json:"session_max_ttl_seconds" db:"session_max_ttl_seconds"`
 	// Custom is false for the built-in default.
 	Custom    bool       `json:"custom" db:"-"`
 	UpdatedAt *time.Time `json:"updated_at,omitempty" db:"updated_at"`
@@ -63,8 +71,38 @@ type SignInPolicy struct {
 // DefaultSignInPolicy allows every method and requires no second factor.
 func DefaultSignInPolicy() SignInPolicy {
 	passkey, waitlist, url := true, false, ""
+	idle, lifetime := seconds(config.SessionTTL), seconds(config.SessionTTL)
 	return SignInPolicy{AllowPassword: true, AllowEmailCode: true, AllowSocial: true, AllowPasskey: &passkey, AllowPasswordReset: true, AllowedFactors: DefaultFactors(),
-		Waitlist: &waitlist, WaitlistAutoApproveDomains: []string{}, WaitlistSignupURL: &url}
+		Waitlist: &waitlist, WaitlistAutoApproveDomains: []string{}, WaitlistSignupURL: &url,
+		SessionIdleTTLSeconds: &idle, SessionMaxTTLSeconds: &lifetime}
+}
+
+func seconds(d time.Duration) int64 { return int64(d / time.Second) }
+
+// SessionIdle reads SessionIdleTTLSeconds (nil: config.SessionTTL).
+func (p SignInPolicy) SessionIdle() time.Duration { return sessionTTL(p.SessionIdleTTLSeconds) }
+
+// SessionMax reads SessionMaxTTLSeconds (nil: config.SessionTTL).
+func (p SignInPolicy) SessionMax() time.Duration { return sessionTTL(p.SessionMaxTTLSeconds) }
+
+func sessionTTL(value *int64) time.Duration {
+	if value == nil {
+		return config.SessionTTL
+	}
+	return time.Duration(*value) * time.Second
+}
+
+// RefreshExpiry is when a refresh token issued now ends, for a session that
+// signed in at started and ends at expires: after the idle window, never
+// past the session, nor past the current maximum (so lowering the policy
+// also shortens sessions already open).
+func (p SignInPolicy) RefreshExpiry(now, started, expires time.Time) time.Time {
+	for _, at := range []time.Time{now.Add(p.SessionIdle()), started.Add(p.SessionMax())} {
+		if at.Before(expires) {
+			expires = at
+		}
+	}
+	return expires
 }
 
 // DefaultFactors are the second factors of an environment without a policy:
@@ -98,6 +136,23 @@ func (p SignInPolicy) Validate() error {
 	}
 	if u := p.WaitlistURL(); u != "" && !SecureURL(u) {
 		return errx.Validation("waitlist_signup_url must use HTTPS (HTTP allowed only on loopback)")
+	}
+	// Compared in seconds: a huge value must not overflow a Duration.
+	idle, lifetime := seconds(config.SessionTTL), seconds(config.SessionTTL)
+	if p.SessionIdleTTLSeconds != nil {
+		idle = *p.SessionIdleTTLSeconds
+	}
+	if p.SessionMaxTTLSeconds != nil {
+		lifetime = *p.SessionMaxTTLSeconds
+	}
+	if idle < seconds(config.SessionMinTTL) || idle > seconds(config.SessionIdleCeiling) {
+		return errx.Validation("session_idle_ttl_seconds must be between 3600 (1 hour) and 2592000 (30 days)")
+	}
+	if lifetime > seconds(config.SessionMaxCeiling) {
+		return errx.Validation("session_max_ttl_seconds must be at most 7776000 (90 days)")
+	}
+	if idle > lifetime {
+		return errx.Validation("session_idle_ttl_seconds must not exceed session_max_ttl_seconds")
 	}
 	return nil
 }

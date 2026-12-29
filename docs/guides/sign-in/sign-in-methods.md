@@ -30,8 +30,11 @@ users may enroll and sign in with (`totp`, `email`, `sms`, `webauthn`; default
 `["totp","webauthn"]`). Organizations narrow it with their own
 `allowed_factors`.
 
+The policy also says [how long sessions last](sessions.md#how-long-a-session-lasts)
+(`session_idle_ttl_seconds`, `session_max_ttl_seconds`; 24 hours by default).
+
 `PUT` replaces the whole policy (audited `sign_in_policy.update`), except
-that an omitted `allowed_factors` keeps its current value; `DELETE`
+that an omitted `allowed_factors` or session length keeps its current value; `DELETE`
 restores the default (`sign_in_policy.delete`). `GET` returns `custom: false`
 for the default. Turning every method off is valid: only organization SSO
 connections remain.

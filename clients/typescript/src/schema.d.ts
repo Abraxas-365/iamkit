@@ -10912,6 +10912,8 @@ export interface components {
             mfa_for_federated: boolean;
             mfa_required: boolean;
             require_terms: boolean | null;
+            session_idle_ttl_seconds: number | null;
+            session_max_ttl_seconds: number | null;
             /** @description UUID (empty when unset) */
             signup_group_id: string;
             /** @description UUID (empty when unset) */
@@ -10934,6 +10936,8 @@ export interface components {
             mfa_for_federated?: boolean;
             mfa_required?: boolean;
             require_terms?: boolean | null;
+            session_idle_ttl_seconds?: number | null;
+            session_max_ttl_seconds?: number | null;
             /** @description UUID (empty when unset) */
             signup_group_id?: string;
             /** @description UUID (empty when unset) */

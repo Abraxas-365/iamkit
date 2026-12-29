@@ -4,6 +4,20 @@ Changes that can affect existing deployments, newest first. Each entry lists
 its **incompatible changes** first: what behaved differently before, and what
 to do about it.
 
+## Unreleased — Session length per environment
+
+### Added
+
+- An environment's sign-in policy sets how long user sessions last without use
+  (`session_idle_ttl_seconds`, up to 30 days) and in all
+  (`session_max_ttl_seconds`, up to 90 days), for `/identity/v1` sessions and
+  for OAuth and device grants. Both stay at 24 hours until changed, and a `PUT`
+  that omits them keeps the stored values. Raising them does not extend
+  sessions already open. Console: **Sign-in methods → Session length**; CLI:
+  `iam sign-in-policy set --session-idle --session-max`; Go SDK:
+  `SignInPolicy.SessionIdleTTLSeconds` and `SessionMaxTTLSeconds`. Migration
+  `030`. See [how long a session lasts](docs/guides/sign-in/sessions.md#how-long-a-session-lasts).
+
 ## Unreleased — Profile claims in member lists
 
 ### Added

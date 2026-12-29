@@ -8,7 +8,7 @@ import App from '../App'
 
 const fetchMock = vi.fn()
 const env = '/environments/env1'
-const defaults = { allow_password: true, allow_email_code: true, allow_social: true, allow_passkey: true, allow_password_reset: true, mfa_required: false, mfa_for_federated: false, allow_signup: false, signup_organization_id: '', signup_group_id: '', allowed_factors: ['totp', 'webauthn'], custom: false }
+const defaults = { allow_password: true, allow_email_code: true, allow_social: true, allow_passkey: true, allow_password_reset: true, mfa_required: false, mfa_for_federated: false, allow_signup: false, signup_organization_id: '', signup_group_id: '', allowed_factors: ['totp', 'webauthn'], session_idle_ttl_seconds: 86400, session_max_ttl_seconds: 86400, custom: false }
 const noRequirements = { min_length: 0, require_upper: false, require_lower: false, require_digit: false, require_symbol: false, max_age_days: 0, breach_check: false, custom: false }
 let policy: Record<string, unknown>
 let requirements: Record<string, unknown>
@@ -146,6 +146,18 @@ it('allows more second factors and keeps at least one', async () => {
   await u.click(screen.getByRole('button', { name: 'Save methods' }))
   const { custom: _custom, ...unchanged } = defaults
   await waitFor(() => expect(calls).toEqual([{ method: 'PUT', path: `${env}/sign-in-policy`, body: { ...unchanged, allowed_factors: ['sms'] } }]))
+})
+
+it('changes how long sessions last', async () => {
+  const u = userEvent.setup()
+  open('sign-in-policy')
+  const longest = await screen.findByLabelText('In all (hours)') as HTMLInputElement
+  const idle = screen.getByLabelText('Without use (hours)') as HTMLInputElement
+  expect([idle.value, longest.value]).toEqual(['24', '24'])
+  await u.clear(longest); await u.type(longest, '2160')
+  await u.clear(idle); await u.type(idle, '720')
+  await u.click(screen.getByRole('button', { name: 'Save methods' }))
+  await waitFor(() => expect(calls.at(-1)?.body).toMatchObject({ session_idle_ttl_seconds: 30 * 86400, session_max_ttl_seconds: 90 * 86400 }))
 })
 
 it('is read-only for viewers', async () => {

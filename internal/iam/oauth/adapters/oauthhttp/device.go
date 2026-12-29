@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"time"
 
 	"github.com/Abraxas-365/iamkit/internal/errx"
 	"github.com/Abraxas-365/iamkit/internal/iam/oauth"
@@ -108,7 +109,7 @@ func (h *Handler) deviceToken(c *fiber.Ctx, req *http.Request, rawID string) err
 		p.WriteAccessError(ctx, w, ar, hookError(err))
 		return response(c, w)
 	}
-	session.SetExpiresAt(fosite.RefreshToken, session.Deadline)
+	session.SetExpiresAt(fosite.RefreshToken, client.SessionRefreshExpiry(time.Now(), session.Deadline))
 	ar.SetSession(session)
 	for _, scope := range grant.Scopes {
 		ar.GrantScope(scope)

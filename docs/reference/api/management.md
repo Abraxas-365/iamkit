@@ -99,6 +99,8 @@ omitted = keep — see [MFA](../../guides/sign-in/mfa.md#allowed-factors)),
 `allow_signup`, `signup_organization_id`, `signup_group_id`, `require_terms`
 (omitted = keep) — see
 [sign-up](../../guides/sign-in/signup-and-onboarding.md#self-service-sign-up);
+`session_idle_ttl_seconds` and `session_max_ttl_seconds` (omitted = keep) — see
+[session length](../../guides/sign-in/sessions.md#how-long-a-session-lasts);
 `custom: false` for the default), audited as
 `sign_in_policy.update`/`sign_in_policy.delete`.
 

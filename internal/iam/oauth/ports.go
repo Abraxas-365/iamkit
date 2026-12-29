@@ -117,7 +117,8 @@ type Authorization interface {
 	// keeps the first client it was bound to. A positive lifetime (a
 	// protected resource's) also ends the session that long after it began
 	// when this call binds it. It returns this grant's deadline: the
-	// session's end, capped at lifetime (or config.SessionTTL without one)
+	// session's end, capped at lifetime (without one, the environment's
+	// session maximum, config.SessionTTL unless its sign-in policy says)
 	// from the session's start, so a reused session never widens a grant.
 	// protected (zero: none) is the protected resource the grant is for,
 	// recorded with the first binding (consent revocation and connected

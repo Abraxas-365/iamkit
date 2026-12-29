@@ -37,11 +37,16 @@ export interface SignInPolicy {
   waitlist_auto_approve_domains?: string[]
   /** Where the approval email's link goes (https, or loopback http); empty: IAMKit's hosted page. */
   waitlist_signup_url?: string
+  /** How long a session lasts without use and in all, from the sign-in. */
+  session_idle_ttl_seconds?: number
+  session_max_ttl_seconds?: number
   custom?: boolean
   updated_at?: string
 }
 
-type Flag = Exclude<keyof SignInPolicy, 'custom' | 'updated_at' | 'signup_organization_id' | 'signup_group_id' | 'allowed_factors' | 'waitlist' | 'waitlist_auto_approve_domains' | 'waitlist_signup_url'>
+type Flag = Exclude<keyof SignInPolicy, 'custom' | 'updated_at' | 'signup_organization_id' | 'signup_group_id' | 'allowed_factors' | 'waitlist' | 'waitlist_auto_approve_domains' | 'waitlist_signup_url' | 'session_idle_ttl_seconds' | 'session_max_ttl_seconds'>
+const HOUR = 3600
+const DAY = 24 * HOUR
 const named = (item: Record<string, unknown>) => ({ id: String(item.id), label: String(item.name || item.id), inactive: item.active === false })
 
 type Row = { key: Flag; label: string; hint: string; icon: ReactNode }
@@ -100,6 +105,9 @@ export default function SignInPolicyPage() {
   const signupMethod = draft.allow_password || draft.allow_email_code
   const signupIncomplete = draft.allow_signup && (!draft.signup_organization_id || !signupMethod)
   const locked = !canWrite || busy
+  const idle = draft.session_idle_ttl_seconds ?? DAY
+  const longest = draft.session_max_ttl_seconds ?? DAY
+  const setSession = (key: 'session_idle_ttl_seconds' | 'session_max_ttl_seconds', hours: number) => setDraft(d => d && ({ ...d, [key]: Math.round(hours * HOUR) }))
   // Why a switch cannot be turned on right now, shown under its hint.
   const lockedNote = (key: Flag) =>
     key === 'allow_password_reset' && !draft.allow_password ? t('Turn on password sign-in first.')
@@ -154,6 +162,21 @@ export default function SignInPolicyPage() {
         </div>
       </SettingsSection>
 
+      <SettingsSection title={t('Session length')} description={t('How long people stay signed in to your applications. MCP servers have their own.')}>
+        <div className="grid gap-4 p-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium" htmlFor="session-idle">{t('Without use (hours)')}</label>
+            <Input id="session-idle" type="number" inputMode="numeric" step="any" min={1} max={Math.min(30 * DAY, longest) / HOUR} required disabled={locked} value={Number.isNaN(idle) ? '' : idle / HOUR} onChange={e => setSession('session_idle_ttl_seconds', e.target.valueAsNumber)} />
+            <p className="text-xs text-muted-foreground">{t('A session nobody uses for this long ends. At most 720 hours (30 days).')}</p>
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-sm font-medium" htmlFor="session-max">{t('In all (hours)')}</label>
+            <Input id="session-max" type="number" inputMode="numeric" step="any" min={1} max={90 * DAY / HOUR} required disabled={locked} value={Number.isNaN(longest) ? '' : longest / HOUR} onChange={e => setSession('session_max_ttl_seconds', e.target.valueAsNumber)} />
+            <p className="text-xs text-muted-foreground">{t('People sign in again after this, however active. At most 2160 hours (90 days). Lowering it also shortens open sessions; raising it applies to new sign-ins.')}</p>
+          </div>
+        </div>
+      </SettingsSection>
+
       <SettingsSection title={t('Self sign-up')} description={t('Let people create their own account from the hosted pages or POST /identity/v1/signup. They confirm their email with a code before the account exists.')}>
         <SettingsList>
           <SwitchField variant="row" icon={<UserPlus />} label={t('Allow sign-up')} hint={t('Hosted pages show "Create account" unless the application hides it. New accounts use password or email code, as allowed here and by the organization.')} note={draft.allow_signup && !signupMethod ? t('Sign-up needs password or email-code sign-in.') : undefined} checked={draft.allow_signup} disabled={locked} onCheckedChange={v => set('allow_signup', v)} />
@@ -202,6 +225,6 @@ export default function SignInPolicyPage() {
         </div>
       </div>}
     </form>
-    {reset && <ConfirmDialog title={t('Restore the default?')} description={t('Every sign-in method is allowed again, the environment-wide second-factor requirement is turned off and the allowed factors go back to authenticator apps and security keys.')} confirmLabel={t('Restore default')} onClose={() => setReset(false)} confirm={async () => { await api.delete(path); toast.success(t('Default sign-in methods restored')); load() }} />}
+    {reset && <ConfirmDialog title={t('Restore the default?')} description={t('Every sign-in method is allowed again, the environment-wide second-factor requirement is turned off and the allowed factors go back to authenticator apps and security keys. Sessions last 24 hours.')} confirmLabel={t('Restore default')} onClose={() => setReset(false)} confirm={async () => { await api.delete(path); toast.success(t('Default sign-in methods restored')); load() }} />}
   </div>
 }

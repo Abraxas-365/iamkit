@@ -76,7 +76,7 @@ func (t *testTransaction) Audit(_ context.Context, m authentication.Mutation) er
 	return nil
 }
 func (t *testTransaction) Refresh(context.Context, authentication.Context, []byte) (authentication.Session, error) {
-	return authentication.Session{ID: identity.MustParseSessionID("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"), User: t.user, Expires: time.Now().Add(time.Hour)}, t.lookup
+	return authentication.Session{ID: identity.MustParseSessionID("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"), User: t.user, Expires: time.Now().Add(time.Hour), Authenticated: time.Now()}, t.lookup
 }
 func (t *testTransaction) Challenge(context.Context, identity.ChallengeID, identity.UserID, string) (authentication.Challenge, error) {
 	return authentication.Challenge{}, t.lookup

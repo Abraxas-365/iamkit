@@ -1226,6 +1226,13 @@ type SignInPolicy struct {
 	Waitlist                   *bool    `json:"waitlist,omitempty"`
 	WaitlistAutoApproveDomains []string `json:"waitlist_auto_approve_domains,omitzero"`
 	WaitlistSignupURL          *string  `json:"waitlist_signup_url,omitempty"`
+	// SessionIdleTTLSeconds is how long a user session lasts without being
+	// refreshed (1 hour to 30 days) and SessionMaxTTLSeconds how long it
+	// lasts in all, from the sign-in (at most 90 days). Both are 24 hours by
+	// default; sessions of a protected resource follow the resource's own.
+	// Nil keeps the stored value.
+	SessionIdleTTLSeconds *int64 `json:"session_idle_ttl_seconds,omitempty"`
+	SessionMaxTTLSeconds  *int64 `json:"session_max_ttl_seconds,omitempty"`
 	// Custom is false for the built-in default (everything allowed).
 	Custom    bool   `json:"custom,omitempty"`
 	UpdatedAt string `json:"updated_at,omitempty"`

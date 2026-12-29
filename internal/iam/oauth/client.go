@@ -1,12 +1,14 @@
 package oauth
 
 import (
+	"cmp"
 	"net"
 	"net/url"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/Abraxas-365/iamkit/internal/config"
 	"github.com/Abraxas-365/iamkit/internal/errx"
 	"github.com/Abraxas-365/iamkit/internal/identity"
 )
@@ -43,6 +45,11 @@ type Client struct {
 	// Protected is the protected resource behind the client's resource
 	// (nil: none, or inactive): the target of RFC 8707 resource requests.
 	Protected *ProtectedTarget
+	// SessionIdle and SessionMax are the environment's session windows
+	// (its sign-in policy), which bound the grants that are not for a
+	// protected resource. Zero reads as config.SessionTTL.
+	SessionIdle time.Duration
+	SessionMax  time.Duration
 	// Source is SourceRegistered (operator-registered, named by its uuid),
 	// SourceCIMD (a Client ID Metadata Document, named outside IAMKit by
 	// ExternalID, its URL) or SourceDCR (registered at /oauth/register,
@@ -192,4 +199,28 @@ type Account struct {
 	// Secret is the SHA-256 of its ik_svc_ secret.
 	Secret []byte
 	Auth   identity.ClientAuth
+}
+
+// SessionDeadline is a plain grant's end: the stored deadline, held to the
+// session's start plus the environment's current maximum, so lowering it
+// also shortens grants already issued. A zero start (grants older than the
+// setting) keeps the stored deadline.
+func (c *Client) SessionDeadline(started, stored time.Time) time.Time {
+	if started.IsZero() {
+		return stored
+	}
+	return earliest(started.Add(cmp.Or(c.SessionMax, config.SessionTTL)), stored)
+}
+
+// SessionRefreshExpiry is when a plain grant's refresh token issued now
+// expires: after the environment's idle window, never past the deadline.
+func (c *Client) SessionRefreshExpiry(now, deadline time.Time) time.Time {
+	return earliest(now.Add(cmp.Or(c.SessionIdle, config.SessionTTL)), deadline)
+}
+
+func earliest(a, b time.Time) time.Time {
+	if a.Before(b) {
+		return a
+	}
+	return b
 }

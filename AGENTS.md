@@ -174,7 +174,10 @@ membership's; user and invitation modules consume it through their own one-metho
 `SignInPolicyCommands`/`SignInPolicyQueries`/`SignInPolicyRepository` (allowed
 methods per environment, narrowed by the organization's `allow_*` columns via
 `Transaction.OrganizationMethods`, checked by `authsvc.Service.allowed` before
-any account lookup → 403 `METHOD_NOT_ALLOWED`; its `mfa_required` is OR-ed into
+any account lookup → 403 `METHOD_NOT_ALLOWED`; its `session_idle_ttl_seconds`/
+`session_max_ttl_seconds` bound identity sessions (`SignInPolicy.RefreshExpiry`)
+and plain OAuth grants (`oauth.Client.SessionDeadline`/`SessionRefreshExpiry`),
+never a protected resource's; its `mfa_required` is OR-ed into
 `mfapg.Policy`; its `allow_signup` + `signup_organization_id`/`signup_group_id`
 drive `SignupCommands` (`Signup` parks a `signups` row and emails an
 `email_verification` code, 202 whether or not the email has an account;

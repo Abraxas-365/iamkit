@@ -64,7 +64,8 @@ func (p *SignInPolicies) SetSignInPolicy(ctx context.Context, m authentication.M
 	// edits (approval emails re-check it and leave the link out).
 	checkURL := input.WaitlistSignupURL != nil && *input.WaitlistSignupURL != ""
 	if checkURL || input.AllowedFactors == nil || input.AllowPasskey == nil || input.RequireTerms == nil ||
-		input.Waitlist == nil || input.WaitlistAutoApproveDomains == nil || input.WaitlistSignupURL == nil {
+		input.Waitlist == nil || input.WaitlistAutoApproveDomains == nil || input.WaitlistSignupURL == nil ||
+		input.SessionIdleTTLSeconds == nil || input.SessionMaxTTLSeconds == nil {
 		current, err := p.SignInPolicy(ctx, m.Environment)
 		if err != nil {
 			return authentication.SignInPolicy{}, err
@@ -94,6 +95,12 @@ func (p *SignInPolicies) SetSignInPolicy(ctx context.Context, m authentication.M
 			input.WaitlistSignupURL = &url
 		} else if *input.WaitlistSignupURL == current.WaitlistURL() {
 			checkURL = false
+		}
+		if input.SessionIdleTTLSeconds == nil {
+			input.SessionIdleTTLSeconds = current.SessionIdleTTLSeconds
+		}
+		if input.SessionMaxTTLSeconds == nil {
+			input.SessionMaxTTLSeconds = current.SessionMaxTTLSeconds
 		}
 	}
 	if err := input.Validate(); err != nil {

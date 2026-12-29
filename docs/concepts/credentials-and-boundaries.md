@@ -15,7 +15,8 @@
 | OAuth client secret | OAuth token/revocation protocol | Authenticate a confidential client, not an operator |
 | Provider client secret | Server-side OIDC exchange | Authenticate IAMKit to external provider |
 
-Access JWTs last 15 minutes; user sessions have a fixed 24-hour window. Operator
+Access JWTs last 15 minutes; user sessions last 24 hours unless the environment
+sets [another length](../guides/sign-in/sessions.md#how-long-a-session-lasts). Operator
 cookies last one hour. Bootstrap/recovery keys last 24 hours. Issued management,
 service and provisioning credentials support explicit lifetimes; see
 [configuration](../reference/configuration.md), never infer lifetime from a prefix.

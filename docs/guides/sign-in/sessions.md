@@ -30,6 +30,27 @@ address. Operators see the same two fields in the console
 (**Users → user → Recent sessions**, columns *IP address* and *Device*) and in
 `GET …/sessions`.
 
+## How long a session lasts
+
+Two settings of the environment's [sign-in policy](sign-in-methods.md) decide
+it, in the console (**Sign-in → Sign-in methods → Session length**), the
+management API or `iam sign-in-policy set --session-idle 720h --session-max 2160h`:
+
+| Field | Meaning | Default | Range |
+| --- | --- | --- | --- |
+| `session_idle_ttl_seconds` | How long the session lasts without a refresh: each refresh token lapses after it | 86400 (24 hours) | 3600 to 2592000 (30 days), never over the maximum |
+| `session_max_ttl_seconds` | How long it lasts in all, from the sign-in, however active | 86400 (24 hours) | at most 7776000 (90 days) |
+
+They apply to `/identity/v1` sessions and to OAuth and device grants of your
+applications (with `offline_access`). Grants for a
+[protected resource](../applications/protect-mcp-server.md) follow the
+resource's own lifetimes; impersonation, API-key and operator sessions do not
+change.
+
+Raising the maximum applies to new sign-ins: a session already open keeps its
+end. Lowering either applies to open sessions too, at their next refresh. An
+access token lasts 15 minutes in every case.
+
 ## List the caller's sessions
 
 `GET /identity/v1/me/sessions?environment_id=ENV&audience=AUD`, authenticated

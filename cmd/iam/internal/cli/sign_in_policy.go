@@ -3,6 +3,7 @@ package cli
 import (
 	"encoding/json"
 	"fmt"
+	"time"
 
 	"github.com/spf13/cobra"
 )
@@ -43,6 +44,7 @@ func signInPolicySetCmd() *cobra.Command {
 	var password, emailCode, social, passkey, reset, mfa, mfaFederated, signup, terms, waitlist bool
 	var signupOrganization, signupGroup, waitlistSignupURL string
 	var factors, waitlistDomains []string
+	var sessionIdle, sessionMax time.Duration
 	cmd := &cobra.Command{
 		Use:   "set",
 		Short: "Change the sign-in policy",
@@ -76,13 +78,19 @@ among --allowed-factors.
 with (default totp,webauthn): authenticator apps and security keys. "email" sends codes through the email
 delivery with purpose "mfa" (a custom webhook must handle it); "sms" needs
 "iam sms set". Organizations narrow the list with
-"iam organizations update --allowed-factors".`,
+"iam organizations update --allowed-factors".
+
+--session-idle is how long a user session lasts without being refreshed (1h
+to 720h) and --session-max how long it lasts in all, from the sign-in (at most
+2160h); both are 24h by default. A longer --session-max applies to new
+sign-ins; a shorter one also ends open sessions, at their next refresh.`,
 		Example: `  iam sign-in-policy set --allow-password=false --allow-password-reset=false
   iam sign-in-policy set --mfa-required
   iam sign-in-policy set --allowed-factors totp,webauthn,sms
   iam sign-in-policy set --allow-signup --signup-organization <org-id> --signup-group <group-id>
   iam sign-in-policy set --require-terms
-  iam sign-in-policy set --waitlist --waitlist-auto-approve-domains example.com`,
+  iam sign-in-policy set --waitlist --waitlist-auto-approve-domains example.com
+  iam sign-in-policy set --session-idle 720h --session-max 2160h`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			c := mustClient(cmd)
 			path := envPath() + "/sign-in-policy"
@@ -121,6 +129,12 @@ delivery with purpose "mfa" (a custom webhook must handle it); "sms" needs
 			if f.Changed("allowed-factors") {
 				body["allowed_factors"] = factors
 			}
+			if f.Changed("session-idle") {
+				body["session_idle_ttl_seconds"] = int64(sessionIdle / time.Second)
+			}
+			if f.Changed("session-max") {
+				body["session_max_ttl_seconds"] = int64(sessionMax / time.Second)
+			}
 			data, err := c.put(path, body)
 			if err != nil {
 				return err
@@ -145,6 +159,8 @@ delivery with purpose "mfa" (a custom webhook must handle it); "sms" needs
 	f.StringSliceVar(&waitlistDomains, "waitlist-auto-approve-domains", nil, "Email domains that skip the waitlist (comma-separated)")
 	f.StringVar(&waitlistSignupURL, "waitlist-signup-url", "", "Sign-up page the approval email links to (empty = hosted page)")
 	f.StringSliceVar(&factors, "allowed-factors", nil, "Second factors users may enroll: totp, webauthn, sms, email (comma-separated)")
+	f.DurationVar(&sessionIdle, "session-idle", 24*time.Hour, "How long a user session lasts without being refreshed (1h to 720h)")
+	f.DurationVar(&sessionMax, "session-max", 24*time.Hour, "How long a user session lasts in all, from the sign-in (at most 2160h)")
 	return cmd
 }
 

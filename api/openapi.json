@@ -10757,6 +10757,18 @@
               "null"
             ]
           },
+          "session_idle_ttl_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "session_max_ttl_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "signup_group_id": {
             "description": "UUID (empty when unset)",
             "type": "string"
@@ -10806,6 +10818,8 @@
           "mfa_for_federated",
           "mfa_required",
           "require_terms",
+          "session_idle_ttl_seconds",
+          "session_max_ttl_seconds",
           "signup_group_id",
           "signup_organization_id",
           "waitlist",
@@ -10858,6 +10872,18 @@
           "require_terms": {
             "type": [
               "boolean",
+              "null"
+            ]
+          },
+          "session_idle_ttl_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "session_max_ttl_seconds": {
+            "type": [
+              "integer",
               "null"
             ]
           },

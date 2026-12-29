@@ -767,7 +767,6 @@ func (h *Handler) finish(c *fiber.Ctx, ticket string, approve, hosted bool, logi
 			// What the user agreed to; every issuance grants what of it they
 			// still hold.
 			session.Resource = target.URI
-			session.Started = info.Started
 			session.Consented = oauth.Consented(target, ar.GetGrantedScopes())
 			// A grant that went through consent is held to the live consent
 			// (and grants) at every refresh: revoking or narrowing them
@@ -872,7 +871,8 @@ func (h *Handler) issueCode(ctx context.Context, p fosite.OAuth2Provider, store 
 func (h *Handler) session(client *oauth.Client, access oauth.Login, info oauth.SessionInfo, requested time.Time) *oauthfosite.Session {
 	session := oauthfosite.NewSession()
 	session.Subject = access.User.String()
-	session.Deadline = info.Expires
+	session.Started = info.Started
+	session.Deadline = client.SessionDeadline(info.Started, info.Expires)
 	session.IDTokenClaims().Subject = access.User.String()
 	session.IDTokenClaims().AuthTime = info.Authenticated
 	session.IDTokenClaims().AuthenticationMethodsReferences = info.AMR
@@ -1098,6 +1098,12 @@ func (h *Handler) token(c *fiber.Ctx) error {
 				extra["permissions"] = effective
 				grantScopes(ar, oauth.GrantedScopes(ar.GetGrantedScopes(), session.Consented, effective))
 			}
+		} else {
+			session.Deadline = client.SessionDeadline(session.Started, session.Deadline)
+			if oauth.ValidateSession(session.Deadline) != nil {
+				p.WriteAccessError(ctx, w, ar, endedGrant)
+				return response(c, w)
+			}
 		}
 		// The code exchange issues what finish decided; a refresh asks
 		// pre_access_token again.
@@ -1120,7 +1126,7 @@ func (h *Handler) token(c *fiber.Ctx) error {
 			session.SetExpiresAt(fosite.AccessToken, client.Protected.AccessExpiry(time.Now(), session.Deadline))
 			session.SetExpiresAt(fosite.RefreshToken, client.Protected.RefreshExpiry(time.Now(), session.Deadline))
 		} else {
-			session.SetExpiresAt(fosite.RefreshToken, session.Deadline)
+			session.SetExpiresAt(fosite.RefreshToken, client.SessionRefreshExpiry(time.Now(), session.Deadline))
 		}
 		out, err := p.NewAccessResponse(ctx, ar)
 		if err != nil {

@@ -106,6 +106,10 @@ func (a *Account) SwitchOrganization(ctx context.Context, input authentication.S
 	}
 	target := boundary
 	target.OrganizationID = input.Organization
+	policy, err := s.signInPolicy(ctx, boundary.EnvironmentID)
+	if err != nil {
+		return out, err
+	}
 	tx, err := s.repository.Begin(ctx)
 	if err != nil {
 		return out, err
@@ -134,6 +138,11 @@ func (a *Account) SwitchOrganization(ctx context.Context, input authentication.S
 	if row.OAuthClient {
 		return out, errx.Forbidden("OAuth sessions cannot switch organization")
 	}
+	now := time.Now()
+	expires := policy.RefreshExpiry(now, row.Authenticated, row.Expires)
+	if !expires.After(now) {
+		return out, errx.Unauthorized("invalid refresh token")
+	}
 	// Access first: nothing below tells who is no member.
 	access, err := tx.Resolve(ctx, target, row.User)
 	if err != nil {
@@ -150,7 +159,7 @@ func (a *Account) SwitchOrganization(ctx context.Context, input authentication.S
 		return out, err
 	}
 	// The old refresh token goes with its session (SwitchSession ended it).
-	refresh, err := s.saveRefresh(ctx, tx, row.User, session, row.Expires)
+	refresh, err := s.saveRefresh(ctx, tx, row.User, session, expires)
 	if err != nil {
 		return out, err
 	}

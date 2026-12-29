@@ -31,9 +31,10 @@ type Session struct {
 	// user agreed to, intersected with their current ones at every issuance.
 	Resource  string   `json:"resource,omitempty"`
 	Consented []string `json:"consented,omitempty"`
-	// Started is when the session of a resource grant began: every refresh
-	// holds the grant to Started + the resource's current lifetime, so a
-	// lowered ceiling also shortens grants already issued.
+	// Started is when the grant's session began: every refresh holds the
+	// grant to Started + the current lifetime of its resource (or of the
+	// environment's sessions, for a plain grant), so lowering it also
+	// shortens grants already issued.
 	Started time.Time `json:"started,omitempty"`
 	// ConsentChecked: the grant went through consent (a client that
 	// requires it, D29), so every refresh also holds it to the live consent

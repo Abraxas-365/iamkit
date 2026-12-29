@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 )
 
 func TestRedirectRegistered(t *testing.T) {
@@ -105,5 +106,28 @@ func TestAdmitRedirectDoesNotLeakAcrossClients(t *testing.T) {
 	c.AdmitRedirect("https://evil.example/callback")
 	if len(c.Redirects) != 1 {
 		t.Fatalf("admitted %v", c.Redirects)
+	}
+}
+
+func TestClientSessionWindows(t *testing.T) {
+	const day = 24 * time.Hour
+	now := time.Now()
+	started := now.Add(-40 * day)
+	stored := started.Add(90 * day)
+	long := Client{SessionIdle: 30 * day, SessionMax: 90 * day}
+	lowered := Client{SessionIdle: 7 * day, SessionMax: 30 * day}
+	for name, tc := range map[string]struct{ got, want time.Time }{
+		"unchanged maximum keeps the stored end":  {long.SessionDeadline(started, stored), stored},
+		"lowered maximum ends an older grant":     {lowered.SessionDeadline(started, stored), started.Add(30 * day)},
+		"raised maximum never extends":            {long.SessionDeadline(started, started.Add(day)), started.Add(day)},
+		"no policy is the 24-hour default":        {(&Client{}).SessionDeadline(started, stored), started.Add(day)},
+		"grant without a start keeps the end":     {lowered.SessionDeadline(time.Time{}, stored), stored},
+		"refresh lapses after the idle window":    {long.SessionRefreshExpiry(now, stored), now.Add(30 * day)},
+		"refresh never outlives the grant":        {long.SessionRefreshExpiry(now, now.Add(day)), now.Add(day)},
+		"refresh without a policy lapses in 24 h": {(&Client{}).SessionRefreshExpiry(now, stored), now.Add(day)},
+	} {
+		if !tc.got.Equal(tc.want) {
+			t.Errorf("%s: %v, want %v", name, tc.got, tc.want)
+		}
 	}
 }

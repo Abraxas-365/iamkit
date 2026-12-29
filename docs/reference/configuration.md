@@ -211,7 +211,9 @@ A published host port defaults to all interfaces unless explicitly restricted.
 - Password length: 12–72 bytes for operators and, by default, end users (an
   environment's [password policy](../guides/sign-in/password-policy.md) can raise the
   end-user minimum and add rules); bcrypt cost 12.
-- JWTs: 15 minutes; user session/refresh window: 24 hours; operator session: 1 hour.
+- JWTs: 15 minutes; operator session: 1 hour. User sessions last 24 hours by
+  default; each environment can set
+  [its own length](../guides/sign-in/sessions.md#how-long-a-session-lasts).
 - Challenges: 5 minutes, 8-character code, at most 5 wrong attempts; a new challenge
   consumes previous unconsumed challenges of the same purpose.
 - Outbound email timeout (webhook, SMTP, Resend): 10 seconds; HTTP redirects refused.
