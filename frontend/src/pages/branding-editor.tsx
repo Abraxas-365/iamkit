@@ -65,7 +65,7 @@ function LanguageSettings({ draft, set, environmentDefault, enabled }: { draft: 
   const retired = !!current && !!locales && !locales.some(l => l.code === current)
   const unlisted = current && !offered?.some(l => l.code === current)
   const hint = environmentDefault
-    ? t('Sign-in pages and emails use this language unless the application asks for another (ui_locales). Automatic: pages follow the visitor’s browser, emails the server default.')
+    ? t('Sign-in pages and emails use this language unless the application asks for another (ui_locales). Automatic: pages follow the visitor’s browser, then the server default; emails use the server default.')
     : t('Sign-in pages use this language unless the application asks for another (ui_locales). Inherited: the environment’s language applies.')
   const problem = failed ? t(' The list of languages could not be loaded.')
     : retired ? ' ' + (environmentDefault ? t('“{{current}}” is no longer available; the automatic language applies until you choose another.', { current }) : t('“{{current}}” is no longer available; the inherited language applies until you choose another.', { current }))

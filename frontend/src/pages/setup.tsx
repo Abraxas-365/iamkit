@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
 import { ErrorState } from '@/components/library/patterns'
+import { LanguagePicker } from '@/components/layout/language-menu'
 import { t } from '@/lib/i18n'
 
 export default function SetupPage() {
@@ -91,5 +92,6 @@ export default function SetupPage() {
     {step === 'done' && <div className="space-y-4">
       <Link to="/login"><Button className="w-full">{t('Go to sign in')}</Button></Link>
     </div>}
+    {step === 'key' && <LanguagePicker />}
   </Card></main>
 }

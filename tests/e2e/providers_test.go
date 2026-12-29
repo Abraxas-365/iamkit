@@ -234,7 +234,7 @@ func TestGlobalSMTP(t *testing.T) {
 	smtp := newFakeSMTP(t)
 	global := &authmodule.Sender{Provider: "smtp", From: "no-reply@iam.example", FromName: "IAM",
 		Mailer: authmail.SMTP{Host: "127.0.0.1", Port: smtp.Port, TLS: "starttls", Dial: (&net.Dialer{}).DialContext}}
-	e := newEnv(t, bootstrap.WithMail(authmodule.Mail{Global: global, Locale: "es"}))
+	e := newEnv(t, bootstrap.WithMail(authmodule.Mail{Global: global}), bootstrap.WithDefaultLocale("es"))
 	if s := e.Must("GET", e.Base+"/delivery/status", e.Owner, nil, 200).JSON; s["source"] != "global" || s["provider"] != "smtp" || s["global_configured"] != true {
 		t.Fatalf("status = %v", s)
 	}

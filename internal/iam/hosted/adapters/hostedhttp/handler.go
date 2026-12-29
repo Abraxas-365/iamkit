@@ -68,6 +68,8 @@ type Handler struct {
 	actor       func(*fiber.Ctx) string
 	devices     hosted.Devices
 	captcha     hosted.Captcha
+	// locale is the deployment's default language ("" = English).
+	locale string
 	// consent records consent decisions (nil: no consent pages).
 	consent Consenter
 	// texts are the custom sign-in texts (nil: the catalog's words).
@@ -80,6 +82,10 @@ type Handler struct {
 func New(flow hosted.Flow, commands hosted.Commands, queries hosted.Queries, invitations hosted.Invitations, finish Finisher, actor func(*fiber.Ctx) string) *Handler {
 	return &Handler{flow: flow, commands: commands, queries: queries, invitations: invitations, finish: finish, actor: actor}
 }
+
+// Locale sets the deployment's default language: pages use it when neither
+// the configuration nor the browser names an enabled one.
+func (h *Handler) Locale(code string) { h.locale = code }
 
 // Texts serves the custom sign-in texts and words the pages with them.
 func (h *Handler) Texts(commands hosted.TextCommands, queries hosted.TextQueries) {
@@ -265,13 +271,10 @@ func (v view) N(key string, n int, vars i18n.Vars) string { return v.Texts.N(v.L
 // V is the page text for key with named placeholders.
 func (v view) V(key string, vars i18n.Vars) string { return v.Texts.V(v.Lang, key, vars) }
 
-// language is the page language: preferred (the application's ui_locales
-// or the environment language) when set, else the browser's.
-func language(c *fiber.Ctx, preferred string) string {
-	if preferred != "" {
-		return preferred
-	}
-	return i18n.Resolve(c.Get(fiber.HeaderAcceptLanguage))
+// language is the language of a page without branding: the browser's, else
+// the deployment's default.
+func (h *Handler) language(c *fiber.Ctx) string {
+	return i18n.Resolve(c.Get(fiber.HeaderAcceptLanguage), h.locale)
 }
 
 // render writes the page with a per-response nonce for its inline style.
@@ -444,14 +447,14 @@ func (h *Handler) request(c *fiber.Ctx) hosted.Request {
 func (h *Handler) base(c *fiber.Ctx, r hosted.Request) (view, bool, error) {
 	page, err := h.flow.Page(c.UserContext(), r, c.FormValue("email"))
 	if err != nil {
-		lang := language(c, "")
+		lang := h.language(c)
 		status, text := failed(c, view{Lang: lang}, err)
 		if status == fiber.StatusUnauthorized {
 			text = i18n.T(lang, "hosted.expired")
 		}
 		return view{}, false, message(c, lang, status, i18n.T(lang, "hosted.title.expired"), text)
 	}
-	v := view{Lang: page.Settings.Negotiate(page.Language, c.Get(fiber.HeaderAcceptLanguage)), Brand: brandOf(page.Settings, ""), Ticket: r.Ticket, Connections: page.Connections, SignIn: page.SignIn}
+	v := view{Lang: page.Settings.Negotiate(page.Language, c.Get(fiber.HeaderAcceptLanguage), h.locale), Brand: brandOf(page.Settings, ""), Ticket: r.Ticket, Connections: page.Connections, SignIn: page.SignIn}
 	h.word(c, &v, page.Settings.Environment, page.Texts)
 	h.arm(c, &v, page.Environment, r.Ticket)
 	return v, true, nil
@@ -740,20 +743,20 @@ func factorList(raw string) []string {
 // prompt (JSON, for webauthn.js).
 func (h *Handler) securityKey(c *fiber.Ctx) error {
 	out, err := h.flow.SecurityKey(c.UserContext(), h.request(c))
-	return ceremony(c, out, err)
+	return h.ceremony(c, out, err)
 }
 
 // passkeyOptions answers the options of a passkey sign-in (JSON).
 func (h *Handler) passkeyOptions(c *fiber.Ctx) error {
 	out, err := h.flow.PasskeyOptions(c.UserContext(), h.request(c))
-	return ceremony(c, out, err)
+	return h.ceremony(c, out, err)
 }
 
 // ceremony writes ceremony options, or the error in the page language.
-func ceremony(c *fiber.Ctx, out authentication.WebAuthnOptions, err error) error {
+func (h *Handler) ceremony(c *fiber.Ctx, out authentication.WebAuthnOptions, err error) error {
 	c.Set("Cache-Control", "no-store")
 	if err != nil {
-		status, text := failed(c, view{Lang: language(c, "")}, err)
+		status, text := failed(c, view{Lang: h.language(c)}, err)
 		return c.Status(status).JSON(fiber.Map{"error": text})
 	}
 	return c.JSON(out)
@@ -939,13 +942,13 @@ func (h *Handler) invite(c *fiber.Ctx) error {
 	token := c.Query("token")
 	preview, err := h.invitations.Preview(c.UserContext(), token)
 	if err != nil {
-		return invalidInvitation(c)
+		return h.invalidInvitation(c)
 	}
 	return h.invitePage(c, token, preview, nil)
 }
 
-func invalidInvitation(c *fiber.Ctx) error {
-	lang := language(c, "")
+func (h *Handler) invalidInvitation(c *fiber.Ctx) error {
+	lang := h.language(c)
 	return message(c, lang, fiber.StatusBadRequest, i18n.T(lang, "hosted.invitation.title"), i18n.T(lang, "hosted.invitation.invalid"))
 }
 
@@ -959,7 +962,7 @@ func (h *Handler) SignedOut(c *fiber.Ctx, environment identity.EnvironmentID, pr
 			settings = s
 		}
 	}
-	v := view{Lang: environmentLanguage(c, settings), Brand: brandOf(settings, "")}
+	v := view{Lang: h.environmentLanguage(c, settings), Brand: brandOf(settings, "")}
 	h.word(c, &v, environment, hosted.TextScope{})
 	if problem != nil {
 		status, text := failed(c, v, problem)
@@ -979,7 +982,7 @@ func (h *Handler) TestResult(c *fiber.Ctx, result federation.TestResult) error {
 	if s, err := h.queries.Settings(c.UserContext(), result.Environment); err == nil {
 		settings = s
 	}
-	v := view{Lang: environmentLanguage(c, settings), Brand: brandOf(settings, ""), Test: &result}
+	v := view{Lang: h.environmentLanguage(c, settings), Brand: brandOf(settings, ""), Test: &result}
 	h.word(c, &v, result.Environment, hosted.TextScope{})
 	if result.Success {
 		v.Title, v.Notice = v.T("hosted.title.test_success"), v.T("hosted.test.success")
@@ -1000,27 +1003,27 @@ func (h *Handler) TestStart(c *fiber.Ctx, link federation.TestLink) error {
 	if s, err := h.queries.Settings(c.UserContext(), link.Environment); err == nil {
 		settings = s
 	}
-	v := view{Lang: environmentLanguage(c, settings), Brand: brandOf(settings, ""), TestStart: &link}
+	v := view{Lang: h.environmentLanguage(c, settings), Brand: brandOf(settings, ""), TestStart: &link}
 	h.word(c, &v, link.Environment, hosted.TextScope{})
 	v.Title, v.Subtitle = v.T("hosted.title.test_start"), v.T("hosted.test.start_intro")
 	return render(c, fiber.StatusOK, "test-start", v)
 }
 
 // environmentLanguage is the configured language (organization, client or
-// environment) when enabled, else the browser's, within the enabled
-// languages.
-func environmentLanguage(c *fiber.Ctx, settings hosted.Settings) string {
-	return settings.Negotiate(settings.Preferred(""), c.Get(fiber.HeaderAcceptLanguage))
+// environment) when enabled, else the browser's, else the deployment's
+// default, within the enabled languages.
+func (h *Handler) environmentLanguage(c *fiber.Ctx, settings hosted.Settings) string {
+	return settings.Negotiate(settings.Preferred(""), c.Get(fiber.HeaderAcceptLanguage), h.locale)
 }
 
 func (h *Handler) invitePage(c *fiber.Ctx, token string, preview invitation.Preview, problem error) error {
 	settings, err := h.queries.Branded(c.UserContext(), preview.Environment, identity.ClientID{}, preview.Organization)
 	if err != nil {
-		lang := language(c, "")
+		lang := h.language(c)
 		code, text := failed(c, view{Lang: lang}, err)
 		return message(c, lang, code, i18n.T(lang, "hosted.invitation.title"), text)
 	}
-	v := view{Lang: environmentLanguage(c, settings), Brand: brandOf(settings, ""), Token: token, Invite: &preview, Name: c.FormValue("name")}
+	v := view{Lang: h.environmentLanguage(c, settings), Brand: brandOf(settings, ""), Token: token, Invite: &preview, Name: c.FormValue("name")}
 	h.word(c, &v, preview.Environment, hosted.TextScope{Organization: preview.Organization})
 	v.Title, v.Subtitle = v.T("hosted.invitation.join", preview.OrganizationName), v.T("hosted.invitation.invited", preview.OrganizationName)
 	if preview.SSORequired {
@@ -1037,7 +1040,7 @@ func (h *Handler) accept(c *fiber.Ctx) error {
 	token := c.FormValue("token")
 	preview, err := h.invitations.Preview(c.UserContext(), token)
 	if err != nil {
-		return invalidInvitation(c)
+		return h.invalidInvitation(c)
 	}
 	accepted, err := h.invitations.Accept(c.UserContext(), invitation.Acceptance{Token: token, Name: c.FormValue("name"), Password: c.FormValue("password")})
 	if err != nil {
@@ -1047,7 +1050,7 @@ func (h *Handler) accept(c *fiber.Ctx) error {
 	if err != nil {
 		settings = hosted.Settings{}
 	}
-	v := view{Lang: environmentLanguage(c, settings), Brand: brandOf(settings, "")}
+	v := view{Lang: h.environmentLanguage(c, settings), Brand: brandOf(settings, "")}
 	h.word(c, &v, preview.Environment, hosted.TextScope{Organization: preview.Organization})
 	v.Title, v.Notice = v.T("hosted.invitation.accepted"), v.T("hosted.invitation.joined", preview.OrganizationName)
 	if accepted.SSORequired {

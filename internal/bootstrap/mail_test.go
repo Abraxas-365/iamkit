@@ -8,7 +8,7 @@ import (
 	"github.com/Abraxas-365/iamkit/internal/iam/authentication/adapters/authmail"
 )
 
-var mailEnv = []string{"EMAIL_PROVIDER", "EMAIL_WEBHOOK_URL", "EMAIL_WEBHOOK_TOKEN", "EMAIL_FROM", "EMAIL_FROM_NAME", "EMAIL_REPLY_TO", "EMAIL_LOCALE",
+var mailEnv = []string{"EMAIL_PROVIDER", "EMAIL_WEBHOOK_URL", "EMAIL_WEBHOOK_TOKEN", "EMAIL_FROM", "EMAIL_FROM_NAME", "EMAIL_REPLY_TO",
 	"SMTP_HOST", "SMTP_PORT", "SMTP_USERNAME", "SMTP_PASSWORD", "SMTP_TLS", "RESEND_API_KEY", "IAMKIT_ALLOW_PRIVATE_DELIVERY"}
 
 func setMailEnv(t *testing.T, env map[string]string) {
@@ -26,9 +26,9 @@ func TestMailFromEnvWebhook(t *testing.T) {
 	}
 
 	// Unchanged: a URL alone (no token) is a webhook.
-	setMailEnv(t, map[string]string{"EMAIL_WEBHOOK_URL": "https://mail.acme.io/hook", "EMAIL_LOCALE": "ES"})
+	setMailEnv(t, map[string]string{"EMAIL_WEBHOOK_URL": "https://mail.acme.io/hook"})
 	delivery, mail, err = mailFromEnv()
-	if err != nil || mail.Global != nil || mail.Locale != "es" {
+	if err != nil || mail.Global != nil {
 		t.Fatalf("webhook: %v %+v", err, mail)
 	}
 	if w, ok := delivery.(authmail.WebhookDelivery); !ok || w.URL != "https://mail.acme.io/hook" {
@@ -78,7 +78,6 @@ func TestMailFromEnvErrors(t *testing.T) {
 		want string
 	}{
 		{map[string]string{"EMAIL_PROVIDER": "sendgrid"}, "EMAIL_PROVIDER"},
-		{map[string]string{"EMAIL_LOCALE": "xx"}, "EMAIL_LOCALE"},
 		{with("SMTP_PORT", "abc"), "SMTP_PORT"},
 		{with("SMTP_PORT", "70000"), "SMTP_PORT"},
 		{with("SMTP_HOST", "smtp://x"), "SMTP_HOST"},

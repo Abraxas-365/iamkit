@@ -25,8 +25,8 @@ type Settings struct {
 	AccentColor string                 `json:"accent_color"`
 	Theme       Theme                  `json:"theme"`
 	// Locale is the default language of the hosted pages and emails ("" =
-	// the deployment default for emails, the browser's for pages; on a
-	// client style "" = the environment's). Omitted on save keeps the
+	// the deployment default, after the browser's for pages; on a client
+	// style "" = the environment's). Omitted on save keeps the
 	// stored one, so clients that predate it don't reset it.
 	Locale *string `json:"locale,omitempty"`
 	// Languages are the languages hosted pages may use (empty = every
@@ -265,10 +265,10 @@ func (s Settings) Preferred(uiLocales string) string {
 }
 
 // Negotiate is the page language: preferred when set, else the browser's
-// Accept-Language, within the enabled languages (falling back to English,
-// else the first enabled one).
-func (s Settings) Negotiate(preferred, acceptLanguage string) string {
-	return i18n.Negotiate(s.Languages, preferred, acceptLanguage)
+// Accept-Language, else the deployment's default, within the enabled
+// languages (falling back to English, else the first enabled one).
+func (s Settings) Negotiate(preferred, acceptLanguage, deployment string) string {
+	return i18n.Negotiate(s.Languages, preferred, acceptLanguage, deployment)
 }
 
 func (t *Theme) validate() error {

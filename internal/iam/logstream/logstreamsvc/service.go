@@ -101,12 +101,12 @@ func (s *Service) Create(ctx context.Context, m logstream.Mutation, input logstr
 	if err != nil {
 		return logstream.Created{}, err
 	}
-	limit := logstream.MaxStreams
+	owner, limit := "an environment", logstream.MaxStreams
 	if !org.IsZero() {
-		limit = logstream.MaxOrganizationStreams
+		owner, limit = "an organization", logstream.MaxOrganizationStreams
 	}
 	if n >= limit {
-		return logstream.Created{}, errx.Business(limitMessage(!org.IsZero(), limit))
+		return logstream.Created{}, errx.Business(owner + " can have at most " + strconv.Itoa(limit) + " log streams")
 	}
 	plain := input.Secret
 	if input.Destination == logstream.DestinationHTTPS {
@@ -128,13 +128,6 @@ func (s *Service) Create(ctx context.Context, m logstream.Mutation, input logstr
 		out.Secret = plain
 	}
 	return out, nil
-}
-
-func limitMessage(org bool, limit int) string {
-	if org {
-		return "an organization can have at most " + strconv.Itoa(limit) + " log streams"
-	}
-	return "an environment can have at most " + strconv.Itoa(limit) + " log streams"
 }
 
 func (s *Service) Update(ctx context.Context, m logstream.Mutation, stream identity.LogStreamID, input logstream.Update) error {

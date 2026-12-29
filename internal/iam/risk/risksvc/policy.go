@@ -54,7 +54,7 @@ func (s *Service) CreateRestriction(ctx context.Context, m risk.Mutation, input 
 		return risk.Restriction{}, err
 	}
 	if input.Kind == risk.RestrictCountry && !s.geoStatus().Countries {
-		return risk.Restriction{}, risk.ErrGeoIPRequired("a country restriction")
+		return risk.Restriction{}, risk.ErrGeoIPRequired("country")
 	}
 	r := risk.Restriction{ID: identity.NewRestrictionID(), Environment: m.Environment, Kind: input.Kind, Value: input.Value,
 		Action: input.Action, Note: input.Note, CreatedAt: s.now()}

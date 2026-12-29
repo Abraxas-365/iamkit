@@ -15,6 +15,7 @@ A new SDK package needs that file and `Apache-2.0` in its manifest.
 ```
 cmd/iamkit/              CLI entry point
 cmd/openapi/             Writes api/openapi.json (make openapi); its test fails when the file is stale
+cmd/apierrors/           Writes frontend/src/locales/errors.json, every 4xx message of the errx calls with runtime values as {{0}} (make api-errors); its test fails when the file is stale. The API answers in English; the console and portal translate by message (`apiMessage` in frontend/src/lib/i18n.ts, errors.es.json), so a new or reworded message needs its Spanish text (frontend/src/locales.test.ts)
 api/                     openapi.json (generated, embedded as api.Spec, served at /openapi.json)
 clients/typescript/      @iamkit/api — openapi-typescript types + openapi-fetch client
 clients/js/              @iamkit/js — browser sign-in SDK (authorize ticket, login flows, MFA, passkeys, federation, complete)
@@ -33,7 +34,7 @@ internal/
   blob/                  Object storage port (Store: Put never overwrites → Conflict, Get, Stat, Delete; Opener, Target, ValidateKey); adapter blob/adapters/gocloudblob (gocloud.dev/blob: S3 + memblob), only logstreammodule/bootstrap import it (architecture test)
   errx/                  Typed application errors (the only error system)
   httpx/                 HTTP-specific helpers (parse pagination from Fiber ctx)
-  i18n/                  End-user text catalogs (locales/<code>.json), Resolve/T/Date — stdlib only
+  i18n/                  End-user text catalogs (locales/<code>.json), Resolve/T/Date — stdlib only. The deployment default `IAMKIT_DEFAULT_LOCALE` (`bootstrap.WithDefaultLocale`) comes after the configured language and the browser: hosted pages (`hosted.Settings.Negotiate`), emails, SMS, and the console through a meta tag of index.html (`server.localized`)
   identity/              Typed IDs, domain primitives, validation helpers
   netx/                  Guarded dialing to operator-supplied hosts (public addresses only)
   query/                 Pagination types (Pagination, Paginated[T]) — transport-agnostic

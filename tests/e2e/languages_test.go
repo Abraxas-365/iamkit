@@ -5,9 +5,41 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Abraxas-365/iamkit/internal/bootstrap"
 	"github.com/Abraxas-365/iamkit/internal/iam/authentication/authmodule"
 	"github.com/gofiber/fiber/v2"
 )
+
+// TestDefaultLocale: the deployment's default language writes the pages of
+// browsers that ask for none available, and stays offered while beta
+// languages are off; the application and the environment come first.
+func TestDefaultLocale(t *testing.T) {
+	e := newEnv(t, bootstrap.WithDefaultLocale("fr"))
+	client := e.hostedClient()
+	lang := func(extra url.Values) string {
+		t.Helper()
+		b := e.browser()
+		m := htmlLang.FindStringSubmatch(b.get(b.authorizeWith(client, extra).Location).Body)
+		if m == nil {
+			t.Fatal("no language")
+		}
+		return m[1]
+	}
+	if got := lang(nil); got != "fr" {
+		t.Fatalf("default = %s", got)
+	}
+	if got := lang(url.Values{"ui_locales": {"es"}}); got != "es" {
+		t.Fatalf("ui_locales = %s", got)
+	}
+	e.Must("PUT", e.Base+"/features/beta_languages", e.Owner, fiber.Map{"enabled": false}, 200)
+	if got := lang(nil); got != "fr" {
+		t.Fatalf("beta off = %s", got)
+	}
+	e.Must("PUT", e.Base+"/login-settings", e.Owner, fiber.Map{"locale": "en"}, 200)
+	if got := lang(nil); got != "en" {
+		t.Fatalf("environment = %s", got)
+	}
+}
 
 // TestHostedLanguages: the environment's enabled languages bound every
 // choice; ui_locales › organization › client › environment default ›

@@ -62,9 +62,13 @@ func (s *Service) Branded(ctx context.Context, environment identity.EnvironmentI
 	}
 	if !beta {
 		out.Languages = i18n.Stable()
-		// An explicitly chosen default language stays offered.
+		// Explicitly chosen default languages (the environment's, the
+		// deployment's) stay offered.
 		if out.Locale != nil && !slices.Contains(out.Languages, *out.Locale) {
 			out.Languages = append(out.Languages, *out.Locale)
+		}
+		if s.locale != "" && !slices.Contains(out.Languages, s.locale) {
+			out.Languages = append(out.Languages, s.locale)
 		}
 	}
 	return out, nil

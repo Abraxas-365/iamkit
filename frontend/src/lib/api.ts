@@ -1,5 +1,8 @@
+import { apiMessage } from './i18n'
+
+/** An API error; its message is in the console's language. */
 export class ApiError extends Error {
-  constructor(public status: number, message: string, public code?: string) { super(message) }
+  constructor(public status: number, message: string, public code?: string) { super(apiMessage(message)) }
 }
 export interface ListResult<T> { data: T[]; total: number }
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {

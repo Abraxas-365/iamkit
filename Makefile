@@ -1,4 +1,4 @@
-.PHONY: build build-cli test test-unit test-sdk vet fmt test-e2e test-integration test-all test-languages test-browser openapi api-client
+.PHONY: build build-cli test test-unit test-sdk vet fmt test-e2e test-integration test-all test-languages test-browser openapi api-errors api-client
 
 build:
 	go build -o bin/iamkit ./cmd/iamkit
@@ -27,6 +27,11 @@ fmt:
 openapi:
 	go run ./cmd/openapi
 	cd clients/typescript && npm run generate
+
+# The API's error messages, which the console translates
+# (TestMessagesAreCurrent keeps the list current).
+api-errors:
+	go run ./cmd/apierrors
 
 api-client:
 	cd clients/typescript && npm ci && npm run generate && npm test && npm run build

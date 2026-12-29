@@ -4,6 +4,26 @@ Changes that can affect existing deployments, newest first. Each entry lists
 its **incompatible changes** first: what behaved differently before, and what
 to do about it.
 
+## Unreleased — Deployment language
+
+### Incompatible changes
+
+- `EMAIL_LOCALE` is replaced by `IAMKIT_DEFAULT_LOCALE`. The server does not
+  start while `EMAIL_LOCALE` is set: rename the variable, its values are the
+  same.
+
+### Added
+
+- `IAMKIT_DEFAULT_LOCALE` sets the default language of the whole deployment:
+  console, organization portal, hosted pages, emails and SMS. It applies after
+  the configured language and the reader's browser. `setup.sh` asks for it and
+  the Helm chart takes it as `defaultLocale`.
+- The console and the organization portal show API errors in their own
+  language. The API still answers in English.
+- A language picker on the console's sign-in and account setup pages and in the
+  organization portal. An operator who picks a language there keeps it as their
+  preference after signing in.
+
 ## Unreleased — Repeated refreshes keep the session
 
 ### Incompatible changes

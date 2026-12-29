@@ -40,6 +40,8 @@ type Service struct {
 	risk           hosted.Risk
 	// issuer is IAMKit's public URL (the hosted consent page's base).
 	issuer string
+	// locale is the deployment's default language ("" = English).
+	locale string
 	now    func() time.Time
 }
 
@@ -51,6 +53,10 @@ func New(repository hosted.Repository, secrets hosted.Secrets, authorizations ho
 // SetIssuer sets IAMKit's public URL, the base of the hosted consent page
 // custom UIs are sent to.
 func (s *Service) SetIssuer(issuer string) { s.issuer = issuer }
+
+// SetLocale sets the deployment's default language, used when neither the
+// configuration nor the browser names an enabled one.
+func (s *Service) SetLocale(code string) { s.locale = code }
 
 // SetSignInPolicies narrows the pages to the environment's sign-in policy
 // (without it every method the client offers is shown).
@@ -268,7 +274,7 @@ func (s *Service) describe(ctx context.Context, r hosted.Request, p oauth.Pendin
 	}
 	out := hosted.Authorization{Client: client.ID, Environment: client.Environment, Application: client.Application, Resource: client.Resource,
 		Audience: client.Audience, Scopes: strings.Fields(form.Get("scope")), LoginHint: form.Get("login_hint"),
-		Locale: settings.Negotiate(settings.Preferred(form.Get("ui_locales")), acceptLanguage), Languages: languages, Branding: hosted.BrandingOf(settings),
+		Locale: settings.Negotiate(settings.Preferred(form.Get("ui_locales")), acceptLanguage, s.locale), Languages: languages, Branding: hosted.BrandingOf(settings),
 		Methods: hosted.MethodsOf(options), Connections: options.Offered(connections), Texts: i18n.Texts{}}
 	if device != nil {
 		out.Scopes = device.Scopes
@@ -334,7 +340,7 @@ func (s *Service) ConsentPage(ctx context.Context, r hosted.Request, acceptLangu
 	language := settings.Preferred(uiLocales(p))
 	// The page is shown in the negotiated language (the handler negotiates
 	// the same way); its permissions are worded in the reader's tags first.
-	shown := settings.Negotiate(language, acceptLanguage)
+	shown := settings.Negotiate(language, acceptLanguage, s.locale)
 	words := s.words(ctx, prompt.Environment, prompt.ResourceID, []string{shown}, prompt.Pending, prompt.Unheld, prompt.Agreed)
 	return hosted.ConsentPage{Prompt: prompt, Settings: settings, Language: language, Words: words, Texts: hosted.TextScope{Client: prompt.Client.ID, Organization: prompt.Organization}, Account: account}, nil
 }

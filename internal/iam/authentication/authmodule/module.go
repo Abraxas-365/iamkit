@@ -48,17 +48,19 @@ type Deps struct {
 	Usage authentication.Usage
 	// Mail configures how emails IAMKit renders are written and sent.
 	Mail Mail
+	// Locale is the deployment's default language for emails and SMS (""
+	// = English).
+	Locale string
 	// WaitlistRetention is how long completed and rejected waitlist entries
 	// are kept (<= 0: config.WaitlistRetention).
 	WaitlistRetention time.Duration
 }
 
-// Mail configures rendered email: the deployment default language, the
-// deployment-wide SMTP/Resend sender (replacing Deps.Delivery), and test
-// overrides of how environment SMTP/Resend/webhook endpoints are reached
-// (public addresses only by default).
+// Mail configures rendered email: the deployment-wide SMTP/Resend sender
+// (replacing Deps.Delivery) and test overrides of how environment
+// SMTP/Resend/webhook endpoints are reached (public addresses only by
+// default).
 type Mail struct {
-	Locale         string
 	Global         *Sender
 	Dial           func(ctx context.Context, network, address string) (net.Conn, error)
 	ResendEndpoint string
@@ -147,7 +149,7 @@ func (l *lateBranding) Brand(ctx context.Context, environment identity.Environme
 func New(deps Deps) Module {
 	branding := &lateBranding{}
 	templates := authpg.NewTemplateRepository(deps.DB)
-	renderer := authmail.Renderer{Branding: branding, Templates: authsvc.SavedCopy{Repo: templates}, Locale: deps.Mail.Locale}
+	renderer := authmail.Renderer{Branding: branding, Templates: authsvc.SavedCopy{Repo: templates}, Locale: deps.Locale}
 	global, globalProvider := deps.Delivery, authentication.ProviderWebhook
 	if g := deps.Mail.Global; g != nil {
 		global = authmail.Rendered{Renderer: renderer, Mailer: g.Mailer, From: g.From, FromName: g.FromName, ReplyTo: g.ReplyTo}
@@ -209,7 +211,7 @@ func New(deps Deps) Module {
 	deliverySvc.SetRenderer(renderer)
 	deliverySvc.SetTemplates(templates)
 	service.SetDeliveryService(deliverySvc)
-	sms := authsvc.NewSMSService(authpg.NewSMSRepository(deps.DB), authsvc.SMSFactory(authsms.Factory(deps.Mail.SMSClient, deps.Mail.TwilioEndpoint)), deps.Cipher, branding, deps.Mail.Locale)
+	sms := authsvc.NewSMSService(authpg.NewSMSRepository(deps.DB), authsvc.SMSFactory(authsms.Factory(deps.Mail.SMSClient, deps.Mail.TwilioEndpoint)), deps.Cipher, branding, deps.Locale)
 	tokens := authsvc.NewTokens(repo, authjwt.New(deps.Keys, deps.Issuer), authsecret.Generator{}, deps.OAuthTokens)
 	if deps.Usage != nil {
 		service.SetUsage(deps.Usage)

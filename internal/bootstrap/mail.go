@@ -11,7 +11,6 @@ import (
 
 	"github.com/Abraxas-365/iamkit/internal/config"
 	"github.com/Abraxas-365/iamkit/internal/errx"
-	"github.com/Abraxas-365/iamkit/internal/i18n"
 	"github.com/Abraxas-365/iamkit/internal/iam/authentication"
 	"github.com/Abraxas-365/iamkit/internal/iam/authentication/adapters/authmail"
 	"github.com/Abraxas-365/iamkit/internal/iam/authentication/authmodule"
@@ -19,9 +18,9 @@ import (
 	"github.com/Abraxas-365/iamkit/internal/identity"
 )
 
-// WithMail configures emails IAMKit renders: the deployment default
-// language, a deployment-wide SMTP/Resend sender (replacing the delivery
-// passed to New), and, for tests, how environment providers are reached.
+// WithMail configures emails IAMKit renders: a deployment-wide SMTP/Resend
+// sender (replacing the delivery passed to New) and, for tests, how
+// environment providers are reached.
 func WithMail(m authmodule.Mail) Option { return func(o *options) { o.mail = m } }
 
 // mailFromEnv reads the deployment-wide email settings. EMAIL_PROVIDER
@@ -29,11 +28,7 @@ func WithMail(m authmodule.Mail) Option { return func(o *options) { o.mail = m }
 // smtp and resend send email IAMKit renders. Every value is checked like
 // an environment's configuration, so a typo fails at start.
 func mailFromEnv() (authentication.Delivery, authmodule.Mail, error) {
-	raw := strings.TrimSpace(os.Getenv("EMAIL_LOCALE"))
-	mail := authmodule.Mail{Locale: i18n.Match(raw)} // "es-MX" → "es"
-	if raw != "" && mail.Locale == "" {
-		return nil, mail, errx.Validation("EMAIL_LOCALE must be one of the available languages")
-	}
+	mail := authmodule.Mail{}
 	private, err := allowPrivateDelivery()
 	if err != nil {
 		return nil, mail, err

@@ -58,7 +58,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (process.argv.includes('--check')) {
     if (fs.readFileSync(enFile, 'utf8') !== body) { console.error('src/locales/en.json is stale: run npm run i18n'); process.exit(1) }
   } else fs.writeFileSync(enFile, body)
-  for (const name of fs.readdirSync(locales).filter(f => f.endsWith('.json') && f !== 'en.json')) {
+  // errors*.json hold the API's messages (cmd/apierrors), not the console's.
+  for (const name of fs.readdirSync(locales).filter(f => f.endsWith('.json') && f !== 'en.json' && !f.startsWith('errors'))) {
     const catalog = JSON.parse(fs.readFileSync(path.join(locales, name), 'utf8'))
     const missing = Object.keys(en).filter(k => !(k in catalog))
     const unused = Object.keys(catalog).filter(k => !(k in en) && !(/_(zero|two|few|many)$/.test(k) && `${k.replace(/_(zero|two|few|many)$/, '')}_other` in en))

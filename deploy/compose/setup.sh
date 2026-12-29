@@ -6,6 +6,9 @@
 #
 #   deploy/compose/setup.sh traefik iam.example.com ops@example.com
 #
+# IAMKIT_DEFAULT_LOCALE in the environment (en, es, ...) sets the deployment's
+# default language; without it, setup.sh asks when run in a terminal.
+#
 # Optional GeoIP (docs/guides/platform/geoip.md): with GEOIPUPDATE_ACCOUNT_ID
 # and GEOIPUPDATE_LICENSE_KEY in the environment (a free MaxMind account), the
 # generated .env enables the geoip profile and IAMKIT_GEOIP_DB.
@@ -27,6 +30,13 @@ if [ -e "$dir/.env" ] || [ -e "$dir/secrets/jwt.pem" ]; then
   echo "$dir/.env or secrets/jwt.pem already exists; not overwriting" >&2
   exit 1
 fi
+
+locale=${IAMKIT_DEFAULT_LOCALE:-}
+if [ -z "$locale" ] && [ -t 0 ]; then
+  read -r -p "Default language / Idioma predeterminado (en, es, ...) [en]: " locale
+fi
+locale=${locale:-en}
+case $locale in *[!A-Za-z_-]*) echo "the default language must be a code such as en or es" >&2; exit 2 ;; esac
 
 profiles=
 geoip_note='# GEOIPUPDATE_ACCOUNT_ID=
@@ -51,6 +61,10 @@ cat >"$dir/.env" <<EOF
 # this host and open ports 80 and 443 before the first start.
 IAMKIT_DOMAIN=$domain
 ACME_EMAIL=$email
+
+# Default language of the console, sign-in pages, emails and SMS when neither
+# the configuration nor the reader's browser names one (en, es, ...).
+IAMKIT_DEFAULT_LOCALE=$locale
 
 # Pin a release (ghcr.io/abraxas-365/iamkit:<version>@sha256:...) in production.
 IAMKIT_IMAGE=ghcr.io/abraxas-365/iamkit:latest

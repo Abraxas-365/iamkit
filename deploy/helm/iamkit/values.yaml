@@ -59,6 +59,11 @@ extraEnv: []
 # Secrets or ConfigMaps loaded whole as environment.
 envFrom: []
 
+# Default language of the console, sign-in pages, emails and SMS when neither
+# the configuration nor the reader's browser names one (en, es, ...). Empty is
+# English.
+defaultLocale: ""
+
 # Reverse proxies (IPs/CIDRs) allowed to name the client in
 # X-Forwarded-For: your ingress controller's pod or node range. Empty
 # trusts no forwarded header; per-IP rate limits then see the proxy.

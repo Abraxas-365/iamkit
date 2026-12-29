@@ -219,7 +219,7 @@ do not apply) and **language**:
    `PUT …/login-settings` (the **Language** setting of the hosted login
    default style, which also sets the language of the hosted pages; `""` =
    server default; `GET …/login-settings/locales` lists the choices);
-3. `EMAIL_LOCALE`, then English.
+3. the deployment's default, `IAMKIT_DEFAULT_LOCALE`, then English.
 
 Available languages: the 23 of the [hosted pages](../applications/hosted-login.md#language)
 (`GET …/login-settings/locales`). Invitations use steps 2–3.

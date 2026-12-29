@@ -53,7 +53,7 @@ func (h *Handler) Refusal(c *fiber.Ctx, err error) error {
 			settings = s
 		}
 	}
-	v := view{Lang: environmentLanguage(c, settings), Brand: brandOf(settings, ""), Application: &app}
+	v := view{Lang: h.environmentLanguage(c, settings), Brand: brandOf(settings, ""), Application: &app}
 	h.word(c, &v, environment, hosted.TextScope{})
 	status := fiber.StatusForbidden
 	code := ""

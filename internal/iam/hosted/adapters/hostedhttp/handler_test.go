@@ -232,18 +232,19 @@ func TestLocalizedPages(t *testing.T) {
 
 	app := fiber.New()
 	app.Get("/", func(c *fiber.Ctx) error {
-		lang := language(c, c.Query("preferred"))
+		lang := (&Handler{locale: c.Query("deployment")}).language(c)
 		_, text := failed(c, view{Lang: lang}, errx.Unauthorized("invalid credentials or access token"))
 		return c.SendString(lang + "|" + text)
 	})
-	for _, tc := range []struct{ preferred, accept, want string }{
+	for _, tc := range []struct{ deployment, accept, want string }{
 		{"", "es-MX,es;q=0.9,en;q=0.8", "es|Correo, usuario o contraseña incorrectos."},
 		{"", "eo", "en|Incorrect email, username or password."},
 		{"", "fr-FR,fr;q=0.9", "fr|Adresse e-mail, nom d’utilisateur ou mot de passe incorrect."},
-		{"en", "es", "en|Incorrect email, username or password."},
+		{"es", "en", "en|Incorrect email, username or password."},
+		{"es", "eo", "es|Correo, usuario o contraseña incorrectos."},
 		{"es", "", "es|Correo, usuario o contraseña incorrectos."},
 	} {
-		req := httptest.NewRequest("GET", "/?preferred="+tc.preferred, nil)
+		req := httptest.NewRequest("GET", "/?deployment="+tc.deployment, nil)
 		req.Header.Set("Accept-Language", tc.accept)
 		res, err := app.Test(req)
 		if err != nil {
@@ -251,25 +252,32 @@ func TestLocalizedPages(t *testing.T) {
 		}
 		body, _ := io.ReadAll(res.Body)
 		if string(body) != tc.want {
-			t.Fatalf("preferred %q accept %q: got %q, want %q", tc.preferred, tc.accept, body, tc.want)
+			t.Fatalf("deployment %q accept %q: got %q, want %q", tc.deployment, tc.accept, body, tc.want)
 		}
 	}
 
 	// Only enabled languages are used: the browser's Spanish is ignored
 	// when the environment enables English only, and an environment with
-	// Spanish only answers in Spanish whatever the browser asks.
+	// Spanish only answers in Spanish whatever the browser asks. The
+	// deployment's default comes after the browser, within the same list.
 	for _, tc := range []struct {
-		languages []string
-		accept    string
-		want      string
+		languages  []string
+		accept     string
+		deployment string
+		want       string
 	}{
-		{[]string{"en"}, "es-MX", "en"},
-		{[]string{"es"}, "en-US", "es"},
-		{nil, "es-MX", "es"},
+		{[]string{"en"}, "es-MX", "", "en"},
+		{[]string{"es"}, "en-US", "", "es"},
+		{nil, "es-MX", "", "es"},
+		{nil, "en-US", "es", "en"},
+		{nil, "eo", "es", "es"},
+		{[]string{"en", "fr"}, "eo", "es", "en"},
 	} {
 		app := fiber.New()
 		settings := hosted.Settings{Languages: tc.languages}
-		app.Get("/", func(c *fiber.Ctx) error { return c.SendString(environmentLanguage(c, settings)) })
+		app.Get("/", func(c *fiber.Ctx) error {
+			return c.SendString((&Handler{locale: tc.deployment}).environmentLanguage(c, settings))
+		})
 		req := httptest.NewRequest("GET", "/", nil)
 		req.Header.Set("Accept-Language", tc.accept)
 		res, err := app.Test(req)

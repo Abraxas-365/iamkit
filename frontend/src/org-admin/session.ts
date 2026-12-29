@@ -1,11 +1,11 @@
-import { t } from '@/lib/i18n'
+import { apiMessage, saved, t } from '@/lib/i18n'
 // The organization admin portal's session: an OAuth 2.0 authorization code
 // + PKCE sign-in against IAMKit's own public client for the environment,
 // tokens kept in sessionStorage (this tab only), and a bearer API client for
 // /api/v1/environments/:environment/organizations/:organization/admin.
 
 export class PortalError extends Error {
-  constructor(public status: number, message: string, public code?: string) { super(message) }
+  constructor(public status: number, message: string, public code?: string) { super(apiMessage(message)) }
 }
 
 /** Portal is what GET /identity/v1/org-admin/:environment answers. */
@@ -80,6 +80,10 @@ export async function signIn(environment: string, portal: Portal, options: { org
     state, nonce, code_challenge_method: 'S256', code_challenge: await challenge(verifier),
   })
   if (options.organization) q.set('organization_id', options.organization)
+  // A language chosen in the portal carries over to the sign-in pages;
+  // otherwise they follow the organization's or environment's.
+  const locale = saved()
+  if (locale) q.set('ui_locales', locale)
   window.location.assign(`/oauth/authorize?${q}`)
 }
 

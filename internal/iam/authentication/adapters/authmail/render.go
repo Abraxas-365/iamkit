@@ -39,7 +39,7 @@ var hexColor = regexp.MustCompile(`^#[0-9a-f]{6}$`)
 // Renderer writes the emails IAMKit sends itself (SMTP, Resend) from a
 // Message: brand and language from Branding, wording from Templates over
 // IAMKit's defaults, all optional. Locale is the deployment default
-// language (EMAIL_LOCALE).
+// language (IAMKIT_DEFAULT_LOCALE).
 type Renderer struct {
 	Branding  authentication.Branding
 	Templates authentication.Templates

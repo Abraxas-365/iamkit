@@ -2,12 +2,19 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import type { ReactNode } from 'react'
 import { api, ApiError } from './api'
 import { message } from './utils'
-import { remember, t } from '@/lib/i18n'
+import { clearPicked, picked, remember, t } from '@/lib/i18n'
 // syncLanguage applies the operator's saved console language
 // (operators.locale), so the choice follows them to other browsers; the
-// page reloads only when it differs from the language already loaded.
+// page reloads only when it differs from the language already loaded. A
+// language chosen on the sign-in page becomes the saved one instead.
 async function syncLanguage() {
   try {
+    const chosen = picked()
+    if (chosen !== undefined) {
+      await api.put('/preferences', { locale: chosen })
+      clearPicked()
+      return
+    }
     const { locale } = await api.get<{ locale: string | null }>('/preferences')
     // At most one reload per tab: a catalog that fails to load must not loop.
     if (remember(locale) && !sessionStorage.getItem('iamkit-locale-synced')) {

@@ -7,7 +7,12 @@
 // The language is chosen once, before the app is imported (main.tsx awaits
 // loadLanguage), so module-level t() calls see it; changing it reloads the
 // page. Order: the operator's saved preference (operators.locale, mirrored
-// in localStorage), else the browser's languages, else English.
+// in localStorage), else the browser's languages, else the deployment's
+// default (IAMKIT_DEFAULT_LOCALE, a meta tag of index.html), else English.
+//
+// The API answers errors in English. errors.json lists its messages
+// (generated: make api-errors) and errors.<language>.json translates them,
+// see apiMessage.
 import i18next from 'i18next'
 import { createElement, Fragment, type ReactNode } from 'react'
 import en from '@/locales/en.json'
@@ -22,6 +27,9 @@ const STORAGE = 'iamkit-locale'
 const catalogs: Record<Language, () => Promise<{ default: Record<string, string> }>> = {
   en: async () => ({ default: en }),
   es: () => import('@/locales/es.json'),
+}
+const errorCatalogs: Record<Exclude<Language, 'en'>, () => Promise<{ default: Record<string, string> }>> = {
+  es: () => import('@/locales/errors.es.json'),
 }
 
 const i18n = i18next.createInstance()
@@ -54,18 +62,54 @@ export function match(tag: string | null | undefined): Language | undefined {
   return LANGUAGES.find(l => l.code === base)?.code
 }
 
-/** The stored choice, else the browser's first supported language, else English. */
-export function preferred(): Language {
-  let saved: string | null = null
-  try { saved = localStorage.getItem(STORAGE) } catch { /* storage blocked */ }
-  return match(saved) ?? (typeof navigator === 'undefined' ? undefined : navigator.languages?.map(match).find(Boolean)) ?? 'en'
+/** The deployment's default language (IAMKIT_DEFAULT_LOCALE), when the console has it. */
+function deployment(): Language | undefined {
+  return match(document.querySelector<HTMLMetaElement>('meta[name="iamkit-default-locale"]')?.content)
 }
 
-/** Loads a language's catalog and switches to it. */
+/** The stored choice, else the browser's first supported language, else the deployment's default, else English. */
+export function preferred(): Language {
+  return saved() ?? navigator.languages?.map(match).find(Boolean) ?? deployment() ?? 'en'
+}
+
+/** Loads a language's catalogs and switches to it. */
 export async function loadLanguage(code: Language = preferred()): Promise<void> {
-  if (code !== 'en' && !i18n.hasResourceBundle(code, 'translation')) i18n.addResourceBundle(code, 'translation', (await catalogs[code]()).default)
+  if (code === 'en') setErrors({})
+  else {
+    const [texts, errors] = await Promise.all([catalogs[code](), errorCatalogs[code]()])
+    if (!i18n.hasResourceBundle(code, 'translation')) i18n.addResourceBundle(code, 'translation', texts.default)
+    setErrors(errors.default)
+  }
   await i18n.changeLanguage(code)
   document.documentElement.lang = code
+}
+
+let errors: Record<string, string> = {}
+let templates: { pattern: RegExp; text: string }[] = []
+
+/** setErrors indexes the messages with runtime values ({{0}}) as patterns,
+ * the most specific (most fixed text) first. A leading value is a field name:
+ * one word, so that a sentence the catalog lacks is not half translated. */
+function setErrors(catalog: Record<string, string>) {
+  errors = catalog
+  const fixed = (key: string) => key.replace(/\{\{\d+\}\}/g, '').length
+  templates = Object.entries(catalog).filter(([key]) => /\{\{\d+\}\}/.test(key))
+    .sort(([a], [b]) => fixed(b) - fixed(a))
+    .map(([key, text]) => {
+      const source = key.split(/\{\{\d+\}\}/).map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      return { pattern: new RegExp(`^${source.reduce((all, part, i) => all + (i === 1 && !source[0] ? '(\\S+)' : '(.+?)') + part)}$`, 's'), text }
+    })
+}
+
+/** apiMessage translates an API error message; one the catalog lacks (an
+ * action's own message, a provider's answer) stays as the server wrote it. */
+export function apiMessage(message: string): string {
+  if (Object.hasOwn(errors, message)) return errors[message]
+  for (const { pattern, text } of templates) {
+    const values = pattern.exec(message)
+    if (values) return text.replace(/\{\{(\d+)\}\}/g, (_, i) => values[Number(i) + 1])
+  }
+  return message
 }
 
 /** Remembers a language in this browser (null: follow the browser); returns whether it differs from the current one. */
@@ -73,6 +117,28 @@ export function remember(code: string | null | undefined): boolean {
   const lang = match(code)
   try { if (lang) localStorage.setItem(STORAGE, lang); else localStorage.removeItem(STORAGE) } catch { /* storage blocked */ }
   return (lang ?? preferred()) !== language()
+}
+
+const PICKED = 'iamkit-locale-picked'
+
+/** Remembers a language chosen without a session, and that it was just
+ * chosen in this tab (see picked); returns whether it differs. */
+export function pick(code: Language | string | null): boolean {
+  try { sessionStorage.setItem(PICKED, code ?? '') } catch { /* storage blocked */ }
+  return remember(code)
+}
+
+/** The language chosen before signing in: null follows the browser, undefined when none was chosen. */
+export function picked(): Language | null | undefined {
+  try {
+    const code = sessionStorage.getItem(PICKED)
+    return code === null ? undefined : match(code) ?? null
+  } catch { return undefined }
+}
+
+/** Forgets the choice once it is saved as the operator's preference. */
+export function clearPicked() {
+  try { sessionStorage.removeItem(PICKED) } catch { /* storage blocked */ }
 }
 
 /** The language saved in this browser, if any. */

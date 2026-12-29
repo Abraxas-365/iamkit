@@ -34,6 +34,12 @@ it('starts an authorization code + PKCE sign-in with the organization hint', asy
   expect(q.get('code_challenge')).toMatch(/^[A-Za-z0-9_-]{43}$/)
   expect(q.get('organization_id')).toBe('org1')
   expect(q.get('scope')).toContain('offline_access')
+  expect(q.has('ui_locales')).toBe(false)
+})
+
+it('signs in in the language chosen in the portal', async () => {
+  localStorage.setItem('iamkit-locale', 'es')
+  try { expect((await startSignIn()).get('ui_locales')).toBe('es') } finally { localStorage.clear() }
 })
 
 it('redeems the code once, checks the nonce and keeps the tokens in this tab', async () => {

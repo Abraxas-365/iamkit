@@ -74,7 +74,7 @@ func (h *Handler) consentView(c *fiber.Ctx, r hosted.Request) (view, error) {
 		return view{}, err
 	}
 	prompt := page.Prompt
-	v := view{Lang: page.Settings.Negotiate(page.Language, c.Get(fiber.HeaderAcceptLanguage)), Brand: brandOf(page.Settings, ""), Ticket: r.Ticket, Account: page.Account}
+	v := view{Lang: page.Settings.Negotiate(page.Language, c.Get(fiber.HeaderAcceptLanguage), h.locale), Brand: brandOf(page.Settings, ""), Ticket: r.Ticket, Account: page.Account}
 	h.word(c, &v, prompt.Environment, page.Texts)
 	app := ClientApplication{Host: prompt.Client.Host, Verified: prompt.Client.Verified, Name: prompt.Client.Name, Logo: prompt.Client.LogoURI}
 	resource := prompt.ResourceName
@@ -126,7 +126,7 @@ func (h *Handler) consentFailed(c *fiber.Ctx, err error) error {
 	if oauth.IsClientRefusal(err) {
 		return h.Refusal(c, err)
 	}
-	lang := language(c, "")
+	lang := h.language(c)
 	status, text := failed(c, view{Lang: lang}, err)
 	var e *errx.Error
 	if status == fiber.StatusUnauthorized || (errx.As(err, &e) && e.Code == oauth.CodeConsentNotPending) {

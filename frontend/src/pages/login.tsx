@@ -10,6 +10,7 @@ import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
 import { ErrorState } from '@/components/library/patterns'
+import { LanguagePicker } from '@/components/layout/language-menu'
 import { t } from '@/lib/i18n'
 
 // Reasons the SSO callback sends back as /login?sso_error=… (mgmthttp/sso.go).
@@ -100,5 +101,6 @@ export default function LoginPage() {
     {password && !breakGlass
       ? <p className="text-xs text-muted-foreground">{t('New operator?')} <Link to="/setup" className="text-primary underline">{t('Set up your account')}</Link> {t('with your API key.')}</p>
       : <p className="text-xs text-muted-foreground">{t('New operator? Ask a workspace owner to invite your work email, then sign in with single sign-on.')}</p>}
+    <LanguagePicker />
   </Card></main>
 }

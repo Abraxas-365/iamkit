@@ -32,6 +32,34 @@ func TestConsoleAndPortalServedWithStrictHeaders(t *testing.T) {
 	}
 }
 
+// The deployment's default language reaches the console on every page
+// index.html answers, with the length of the page actually sent.
+func TestConsoleDefaultLocale(t *testing.T) {
+	for _, tc := range []struct{ locale, want string }{
+		{"", "<html><head></head>console</html>"},
+		{"es", `<html><head><meta name="iamkit-default-locale" content="es" /></head>console</html>`},
+	} {
+		app := fiber.New()
+		(&Server{DefaultLocale: tc.locale}).spaRoutes(app, fstest.MapFS{"index.html": {Data: []byte("<html><head></head>console</html>")}, "app.js": {Data: []byte("<head>")}})
+		for _, path := range []string{"/", "/index.html", "/projects", "/org-admin/x"} {
+			res, err := app.Test(httptest.NewRequest("GET", path, nil))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if body, _ := io.ReadAll(res.Body); string(body) != tc.want || res.ContentLength != int64(len(tc.want)) {
+				t.Fatalf("%q %s: %d %s", tc.locale, path, res.ContentLength, body)
+			}
+		}
+		res, err := app.Test(httptest.NewRequest("GET", "/app.js", nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if body, _ := io.ReadAll(res.Body); string(body) != "<head>" {
+			t.Fatalf("asset changed: %s", body)
+		}
+	}
+}
+
 // Paths owned by the server never fall back to the console: with the
 // saml_idp feature off the SAML IdP routes are absent and must 404, not
 // answer an SP's metadata fetch with index.html.

@@ -1523,7 +1523,7 @@ type LoginSettings struct {
 	AccentColor string     `json:"accent_color"`
 	Theme       LoginTheme `json:"theme"`
 	// Locale is the default language of the environment's emails (a code
-	// from Locales; "" = the server's EMAIL_LOCALE). Nil keeps the stored
+	// from Locales; "" = the server's IAMKIT_DEFAULT_LOCALE). Nil keeps the stored
 	// value; client styles have none. The name, logo and primary color of
 	// the default style also brand emails sent through smtp or resend.
 	Locale *string `json:"locale,omitempty"`

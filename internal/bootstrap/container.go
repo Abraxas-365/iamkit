@@ -103,6 +103,7 @@ type options struct {
 	clientUserRequests, clientOrgRequests int
 	metadataCache                         cache.Store
 	mail                                  authmodule.Mail
+	locale                                string
 	sso                                   *OperatorSSO
 	breaches                              authentication.Breaches
 	noBreach                              bool
@@ -339,7 +340,7 @@ func New(db *sqlx.DB, key *rsa.PrivateKey, issuer string, delivery authenticatio
 	// federation, OAuth, users and organizations.
 	actionModule := actionmodule.New(actionmodule.Deps{DB: db, Cipher: o.sealer, Transport: o.actions, Features: featureModule.Queries, Usage: usageModule.Commands, Cache: shared, ActorID: server.OperatorID})
 	s.Actions = actionModule.HTTP
-	authenticationModule := authmodule.New(authmodule.Deps{DB: db, Actions: actionModule.Runner, Usage: usageModule.Commands, Keys: signingModule.Keyring, Issuer: issuer, Delivery: delivery, OAuthTokens: oauthfosite.AccessTokens{DB: db}, IssueSession: s.IssueSession, SecondFactor: mfaModule.SecondFactor, Passkeys: mfaModule.Passkeys, Cipher: o.sealer, Breaches: o.breaches, ActorID: server.OperatorID, Mail: o.mail, WaitlistRetention: o.waitlistRetention})
+	authenticationModule := authmodule.New(authmodule.Deps{DB: db, Actions: actionModule.Runner, Usage: usageModule.Commands, Keys: signingModule.Keyring, Issuer: issuer, Delivery: delivery, OAuthTokens: oauthfosite.AccessTokens{DB: db}, IssueSession: s.IssueSession, SecondFactor: mfaModule.SecondFactor, Passkeys: mfaModule.Passkeys, Cipher: o.sealer, Breaches: o.breaches, ActorID: server.OperatorID, Mail: o.mail, Locale: o.locale, WaitlistRetention: o.waitlistRetention})
 	s.Tokens = authenticationModule.Tokens
 	s.WaitDeliveries = authenticationModule.WaitDeliveries
 	s.Auth = authenticationModule.HTTP
@@ -438,7 +439,7 @@ func New(db *sqlx.DB, key *rsa.PrivateKey, issuer string, delivery authenticatio
 		// Tests run the delivery job once with Workers.RunOnce("saml_logout_delivery").
 		s.Workers.Add(samlModule.Jobs...)
 	}
-	hostedModule := hostedmodule.New(hostedmodule.Deps{DB: db, Authorizations: tickets{oauth: oauthModule.Flows, saml: samlModule.Flows}, Authenticator: authenticationModule.Authenticator, Challenges: authenticationModule.Commands, Federation: federationModule.Flows, Invitations: invitations{invitationModule.Commands, invitationModule.Queries}, SecondFactor: mfaModule.Logins, SignInPolicies: authenticationModule.SignInPolicies, Signups: authenticationModule.Signups, Passkeys: authenticationModule.Passkeys, Features: featureModule.Queries, Captcha: hostedCaptcha{riskModule.Captchas, riskModule.Captcha}, Describer: scopeDescriber{authorizationModule.DescriptionQueries}, Devices: oauthModule.Devices, Risk: riskModule.Evaluator, Issuer: issuer, Finish: finisher(oauthModule.HTTP.Finish, samlModule.HTTP), ActorID: server.OperatorID})
+	hostedModule := hostedmodule.New(hostedmodule.Deps{DB: db, Authorizations: tickets{oauth: oauthModule.Flows, saml: samlModule.Flows}, Authenticator: authenticationModule.Authenticator, Challenges: authenticationModule.Commands, Federation: federationModule.Flows, Invitations: invitations{invitationModule.Commands, invitationModule.Queries}, SecondFactor: mfaModule.Logins, SignInPolicies: authenticationModule.SignInPolicies, Signups: authenticationModule.Signups, Passkeys: authenticationModule.Passkeys, Features: featureModule.Queries, Captcha: hostedCaptcha{riskModule.Captchas, riskModule.Captcha}, Describer: scopeDescriber{authorizationModule.DescriptionQueries}, Devices: oauthModule.Devices, Risk: riskModule.Evaluator, Issuer: issuer, Locale: o.locale, Finish: finisher(oauthModule.HTTP.Finish, samlModule.HTTP), ActorID: server.OperatorID})
 	s.Hosted = hostedModule.HTTP
 	samlModule.HTTP.PostForm(hostedModule.HTTP.PostForm)
 	federationModule.HTTP.Continue(hostedModule.HTTP.Federated)
@@ -610,6 +611,10 @@ func FromEnvironment(db *sqlx.DB) (*server.Server, error) {
 	if key.N.BitLen() < 2048 {
 		return nil, errx.Validation("RSA key must be at least 2048 bits")
 	}
+	locale, err := localeFromEnv()
+	if err != nil {
+		return nil, err
+	}
 	delivery, mail, err := mailFromEnv()
 	if err != nil {
 		return nil, err
@@ -686,7 +691,7 @@ func FromEnvironment(db *sqlx.DB) (*server.Server, error) {
 		// A country header is only believed from a trusted proxy.
 		return nil, errx.Validation("IAMKIT_GEOIP_HEADER needs IAMKIT_TRUSTED_PROXIES")
 	}
-	opts := []Option{WithSealer(sealer), WithMail(mail), WithOperatorSSO(sso), WithWebAuthnOrigins(list(os.Getenv("IAMKIT_WEBAUTHN_ORIGINS"))), WithEventRetention(retention), WithSecurityEventRetention(securityRetention), WithAuditLogRetention(auditRetention), WithFeatures(features), WithLimits(limits),
+	opts := []Option{WithSealer(sealer), WithMail(mail), WithDefaultLocale(locale), WithOperatorSSO(sso), WithWebAuthnOrigins(list(os.Getenv("IAMKIT_WEBAUTHN_ORIGINS"))), WithEventRetention(retention), WithSecurityEventRetention(securityRetention), WithAuditLogRetention(auditRetention), WithFeatures(features), WithLimits(limits),
 		WithSignInAttemptRetention(attemptRetention), WithWaitlistRetention(waitlistRetention), WithGeoIP(strings.TrimSpace(os.Getenv("IAMKIT_GEOIP_DB")), geoHeader)}
 	if warning, err := checkReplicas(os.Getenv("IAMKIT_REPLICAS"), os.Getenv("REDIS_URL") != ""); err != nil {
 		return nil, err
@@ -715,7 +720,7 @@ func FromEnvironment(db *sqlx.DB) (*server.Server, error) {
 			s.RateLimitPerMinute = n
 		}
 	}
-	s.Console = console.Assets()
+	s.Console, s.DefaultLocale = console.Assets(), locale
 	if v := os.Getenv("IAMKIT_WORKERS"); v != "" {
 		on, err := strconv.ParseBool(v)
 		if err != nil {

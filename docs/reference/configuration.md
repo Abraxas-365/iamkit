@@ -39,6 +39,7 @@ containers after changes. Keep secrets outside source control and frontend build
 | `IAMKIT_GEOIP_HEADER` | Unset | Name of a country header (for example `CF-IPCountry`) set by your proxy, believed only from `IAMKIT_TRUSTED_PROXIES`; country only, no travel detection. Setting it without `IAMKIT_TRUSTED_PROXIES` stops start-up |
 | `IAMKIT_REPLICAS` | Unset: a start-up warning without `REDIS_URL` | The number of replicas you run (a whole number ≥ 1; the Helm chart sets it from `replicaCount`, or `autoscaling.maxReplicas`). Above 1 without `REDIS_URL` stops start-up: rate limits, usage windows, metadata caches and refetch throttles would be per replica. See [scaling](../operations/scaling-and-abuse.md#redis-optional) |
 | `IAMKIT_WORKERS` | `true` | `false` turns off background jobs (back-channel logout delivery, event pruning) on this replica; keep them on in at least one. See [background jobs](../operations/observability.md#background-jobs) |
+| `IAMKIT_DEFAULT_LOCALE` | English | Default language of the deployment, any available [language](../guides/applications/hosted-login.md#language) code (`en`, `es`, `de`, `fr`, …; `es-MX` picks `es`). Emails and SMS use it when the environment has no language; hosted pages, the console and the organization portal use it when the reader's browser asks for none they have. The console and the portal are available in `en` and `es`. An unknown code stops start-up |
 | `IAMKIT_FEATURES` | — | Deployment values of IAMKit's [feature flags](../guides/platform/feature-flags.md): `name=true\|false,…` (e.g. `saml_idp=false`); unknown names are logged and ignored |
 | `IAMKIT_LIMITS` | — | Deployment caps of the [usage limits](../guides/platform/usage-limits.md): `name=value,…` (e.g. `users_max=10000,requests_per_minute=600`); environments can only tighten them. Unknown names or invalid values stop start-up |
 | `IAMKIT_METRICS_ADDR` | Unset: no Prometheus listener | Address (for example `127.0.0.1:9464`) of a separate listener serving Prometheus `/metrics`; never the public port |
@@ -73,7 +74,6 @@ startup; an invalid one stops the server naming the variable.
 | `SMTP_TLS` | `tls` on 465, else `starttls` | `starttls` or `tls` (implicit); plaintext is not supported |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | Optional; password required with a username | Server-only secret |
 | `RESEND_API_KEY` | resend: required | Server-only secret |
-| `EMAIL_LOCALE` | English | Default language of emails IAMKit writes: any available [language](../guides/applications/hosted-login.md#language) code (`en`, `es`, `de`, `fr`, …) |
 
 Per-environment configurations are stored in PostgreSQL and managed through
 `/management/v1/environments/:environment/delivery`. Deleting one restores global

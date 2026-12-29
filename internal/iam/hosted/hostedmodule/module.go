@@ -44,6 +44,9 @@ type Deps struct {
 	// Issuer is IAMKit's public URL: custom UIs are told the absolute
 	// address of the hosted consent page.
 	Issuer string
+	// Locale is the deployment's default language, used when neither the
+	// configuration nor the browser names an enabled one ("" = English).
+	Locale string
 	// Finish completes the OAuth authorization (oauthhttp.Handler.Finish).
 	Finish  hostedhttp.Finisher
 	ActorID func(*fiber.Ctx) string
@@ -62,6 +65,7 @@ type Module struct {
 func New(deps Deps) Module {
 	service := hostedsvc.New(hostedpg.New(deps.DB), cryptox.Generator{}, deps.Authorizations, deps.Authenticator, deps.Challenges, deps.Federation, deps.SecondFactor)
 	service.SetIssuer(deps.Issuer)
+	service.SetLocale(deps.Locale)
 	if deps.SignInPolicies != nil {
 		service.SetSignInPolicies(deps.SignInPolicies)
 	}
@@ -88,6 +92,7 @@ func New(deps Deps) Module {
 	}
 	handler := hostedhttp.New(service, service, service, deps.Invitations, deps.Finish, deps.ActorID)
 	handler.Texts(service, service)
+	handler.Locale(deps.Locale)
 	if deps.Captcha != nil {
 		handler.Captcha(deps.Captcha)
 	}

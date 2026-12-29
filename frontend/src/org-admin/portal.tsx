@@ -4,6 +4,7 @@ import { Activity, Building2, ScrollText, Waypoints, CheckCircle2, Globe, KeyRou
 import { Button } from '@/components/ui/button'
 import { ErrorState } from '@/components/library/patterns'
 import { LogoMark } from '@/components/brand/logo'
+import { LanguagePicker } from '@/components/layout/language-menu'
 import { Toaster } from '@/components/ui/sonner'
 import { cn, message } from '@/lib/utils'
 import { Client, clearSetup, complete, decode, discover, exchangeSetup, readSetup, readTokens, signIn, signOut, userInfo, type Portal, type Setup } from './session'
@@ -114,6 +115,7 @@ function SignIn({ environment, portal }: { environment: string; portal: Portal }
         try { await signIn(environment, portal, { organization, back }) } catch (e) { setError(message(e)); setBusy(false) }
       }}>{busy ? t('Redirecting…') : t('Sign in')}</Button>
     </div>
+    <LanguagePicker />
   </Centered>
 }
 
@@ -164,6 +166,7 @@ function Shell() {
     </aside>
     <div className="flex min-w-0 flex-1 flex-col">
       <header className="flex items-center justify-end gap-3 border-b px-6 py-3">
+        <LanguagePicker className="mr-auto" />
         <span className="truncate text-sm text-muted-foreground">{who}</span>
         <Button variant="outline" size="sm" onClick={() => signOut(environment, portal)}><LogOut /> {t('Sign out')}</Button>
       </header>
@@ -282,6 +285,7 @@ function SetupPortal({ environment, setup, expired, close }: { environment: stri
         <div className="mx-auto flex max-w-4xl items-center gap-3">
           <LogoMark className="size-6" />
           <div className="min-w-0"><p className="truncate text-sm font-semibold">{setup.organization_name || t('Your organization')}</p><p className="text-xs text-muted-foreground">{t('Setup')}</p></div>
+          <LanguagePicker className="ml-auto" />
         </div>
       </header>
       <main className="mx-auto w-full max-w-4xl space-y-6 p-6">

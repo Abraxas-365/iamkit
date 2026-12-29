@@ -63,6 +63,10 @@ forwarded headers only from the proxy's network
    secret and encryption key; mode 600) and `secrets/jwt.pem` (RSA 4096).
    Back both up privately: they cannot be regenerated without invalidating
    tokens and stored secrets. Set `IAMKIT_IMAGE` to a pinned release.
+
+   In a terminal it also asks for the default language of the console, sign-in
+   pages, emails and SMS. In a script, set it beforehand:
+   `IAMKIT_DEFAULT_LOCALE=es deploy/compose/setup.sh …`.
 3. Start and check:
 
    ```sh
@@ -119,6 +123,7 @@ helm install iamkit oci://ghcr.io/abraxas-365/charts/iamkit --version <release> 
 
 What the chart sets up:
 
+- **Default language**: `--set defaultLocale=es` sets `IAMKIT_DEFAULT_LOCALE`.
 - **Migrations** run in a pre-install/pre-upgrade hook Job (`iamkit migrate`)
   before the Deployment changes; migrations hold a PostgreSQL advisory lock, so
   pods starting meanwhile wait for it. A failed Job fails the upgrade and leaves

@@ -287,7 +287,7 @@ func (h *Handler) preview(c *fiber.Ctx, settings hosted.Settings, in previewInpu
 	}
 	lang := in.Locale
 	if lang == "" {
-		lang = i18n.Resolve(in.Fallback)
+		lang = i18n.Resolve(in.Fallback, h.locale)
 	}
 	environment, _ := identity.ParseEnvironmentID(c.Params("environment"))
 	texts, err := h.previewTexts(c, environment, lang, in)

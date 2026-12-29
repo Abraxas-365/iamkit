@@ -172,7 +172,8 @@ in, first match wins, among the environment's **enabled languages**
 2. the organization's `locale` once the page knows the organization
    ([organization branding](#organization-branding)), else the client
    style's `locale`, else the environment's `locale`;
-3. the visitor's browser (`Accept-Language`), then English when enabled,
+3. the visitor's browser (`Accept-Language`), then the deployment's default
+   (`IAMKIT_DEFAULT_LOCALE`) when enabled, then English when enabled,
    else the first enabled language.
 
 Codes match by language and region: `es-MX` picks `es`, `zh-Hant` and

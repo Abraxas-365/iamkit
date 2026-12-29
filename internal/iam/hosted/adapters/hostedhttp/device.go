@@ -39,7 +39,7 @@ func (h *Handler) deviceView(c *fiber.Ctx, request *oauth.DeviceRequest) view {
 			settings = s
 		}
 	}
-	v := view{Lang: environmentLanguage(c, settings), Brand: brandOf(settings, "")}
+	v := view{Lang: h.environmentLanguage(c, settings), Brand: brandOf(settings, "")}
 	if request != nil {
 		h.word(c, &v, request.Environment, hosted.TextScope{Client: request.Client})
 	}
@@ -145,7 +145,7 @@ func (h *Handler) DeviceApproved(c *fiber.Ctx, environment identity.EnvironmentI
 	if err != nil {
 		settings = hosted.Settings{}
 	}
-	v := view{Lang: environmentLanguage(c, settings), Brand: brandOf(settings, "")}
+	v := view{Lang: h.environmentLanguage(c, settings), Brand: brandOf(settings, "")}
 	h.word(c, &v, environment, hosted.TextScope{})
 	v.Title, v.Notice = v.T("hosted.device.approved_title"), v.T("hosted.device.approved")
 	return render(c, fiber.StatusOK, "message", v)
@@ -159,7 +159,7 @@ func (h *Handler) PostForm(c *fiber.Ctx, environment identity.EnvironmentID, act
 	if err != nil {
 		settings = hosted.Settings{}
 	}
-	v := view{Lang: environmentLanguage(c, settings), Brand: brandOf(settings, ""), Post: &PostForm{Action: action, Fields: fields}}
+	v := view{Lang: h.environmentLanguage(c, settings), Brand: brandOf(settings, ""), Post: &PostForm{Action: action, Fields: fields}}
 	h.word(c, &v, environment, hosted.TextScope{})
 	v.Title, v.Subtitle = v.T("hosted.title.redirecting"), v.T("hosted.subtitle.redirecting")
 	return render(c, fiber.StatusOK, "post", v)

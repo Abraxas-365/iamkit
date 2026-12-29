@@ -240,6 +240,9 @@ type Server struct {
 	// Console is the embedded frontend filesystem (from internal/console).
 	// If nil, no SPA is served and clients must provide their own UI.
 	Console fs.FS
+	// DefaultLocale is the deployment's default language ("" = English),
+	// told to the console in its index.html.
+	DefaultLocale string
 }
 
 // Start runs the background jobs until ctx ends (unless IAMKIT_WORKERS

@@ -1,6 +1,8 @@
 package server
 
 import (
+	"bytes"
+	"html"
 	"io/fs"
 	"net/http"
 	"strings"
@@ -18,6 +20,7 @@ func (s *Server) spaRoutes(app *fiber.App, assets fs.FS) {
 	if assets == nil {
 		return
 	}
+	assets = localized(assets, s.DefaultLocale)
 	// The organization admin portal handles end-user tokens in the
 	// browser: a strict CSP (bundled scripts only, API calls same-origin)
 	// and no referrer, since its callback URL carries an authorization code.
@@ -43,6 +46,52 @@ func (s *Server) spaRoutes(app *fiber.App, assets fs.FS) {
 		},
 	}))
 }
+
+// localized tells the console the deployment's default language in a meta
+// tag of index.html (the CSP allows no inline script).
+func localized(assets fs.FS, locale string) fs.FS {
+	page, err := fs.ReadFile(assets, "index.html")
+	if locale == "" || err != nil {
+		return assets
+	}
+	tag := `<head><meta name="iamkit-default-locale" content="` + html.EscapeString(locale) + `" />`
+	return indexFS{FS: assets, page: bytes.Replace(page, []byte("<head>"), []byte(tag), 1)}
+}
+
+// indexFS is a filesystem with its index.html replaced.
+type indexFS struct {
+	fs.FS
+	page []byte
+}
+
+func (f indexFS) Open(name string) (fs.File, error) {
+	file, err := f.FS.Open(name)
+	if err != nil || name != "index.html" {
+		return file, err
+	}
+	return &indexFile{File: file, Reader: bytes.NewReader(f.page)}, nil
+}
+
+// indexFile is the replaced index.html: the original's metadata with the
+// page's own content and size.
+type indexFile struct {
+	fs.File
+	*bytes.Reader
+}
+
+func (f *indexFile) Read(p []byte) (int, error) { return f.Reader.Read(p) }
+
+func (f *indexFile) Stat() (fs.FileInfo, error) {
+	info, err := f.File.Stat()
+	return indexInfo{FileInfo: info, size: f.Reader.Size()}, err
+}
+
+type indexInfo struct {
+	fs.FileInfo
+	size int64
+}
+
+func (i indexInfo) Size() int64 { return i.size }
 
 // apiPath reports paths the console never serves: API paths 404 normally
 // (/saml/ too: with the saml_idp feature off its routes are absent and must
