@@ -57,6 +57,11 @@
   "email.mfa.body": "Въведете този код, за да потвърдите, че сте вие. Той изтича след {{expires_in}} минути.",
   "email.mfa.footer": "Ако не сте опитвали да влезете, някой може да знае паролата ви: сменете я.",
 
+  "email.email_changed.subject": "Имейлът ви в {{app_name}} беше променен",
+  "email.email_changed.heading": "Имейлът ви беше променен",
+  "email.email_changed.body": "Акаунтът ви вече използва {{new_email}}. Вече не можете да влизате с този адрес.\n\nКога: {{occurred_at}}",
+  "email.email_changed.footer": "Ако не сте били вие, незабавно се свържете с поддръжката на {{app_name}}.",
+
   "email.security_alert.subject": "Известие за сигурност за акаунта ви в {{app_name}}",
   "email.security_alert.heading": "Необичаен вход в акаунта ви",
   "email.security_alert.body": "Вход в акаунта ви беше отбелязан: {{reason}}.\n\nКога: {{occurred_at}}\nКъде: {{country}} ({{ip}})\nУстройство: {{user_agent}}\n\nАко сте били вие, можете да игнорирате този имейл.",

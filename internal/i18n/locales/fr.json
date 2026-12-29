@@ -57,6 +57,11 @@
   "email.mfa.body": "Saisissez ce code pour confirmer votre identité. Il expire dans {{expires_in}} minutes.",
   "email.mfa.footer": "Si vous n’avez pas tenté de vous connecter, quelqu’un connaît peut-être votre mot de passe : changez-le.",
 
+  "email.email_changed.subject": "Votre adresse e-mail {{app_name}} a été modifiée",
+  "email.email_changed.heading": "Votre adresse e-mail a été modifiée",
+  "email.email_changed.body": "Votre compte utilise désormais {{new_email}}. Vous ne pouvez plus vous connecter avec cette adresse.\n\nQuand : {{occurred_at}}",
+  "email.email_changed.footer": "Si ce n'était pas vous, contactez immédiatement le support de {{app_name}}.",
+
   "email.security_alert.subject": "Alerte de sécurité sur votre compte {{app_name}}",
   "email.security_alert.heading": "Connexion inhabituelle à votre compte",
   "email.security_alert.body": "Une connexion à votre compte a été signalée : {{reason}}.\n\nQuand: {{occurred_at}}\nOù: {{country}} ({{ip}})\nAppareil: {{user_agent}}\n\nSi c'était vous, vous pouvez ignorer cet e-mail.",

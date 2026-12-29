@@ -57,6 +57,11 @@
   "email.mfa.body": "ご本人であることを確認するため、このコードを入力してください。{{expires_in}} 分後に期限切れになります。",
   "email.mfa.footer": "サインインしようとしていない場合、第三者がパスワードを知っている可能性があります。パスワードを変更してください。",
 
+  "email.email_changed.subject": "{{app_name}} のメールアドレスが変更されました",
+  "email.email_changed.heading": "メールアドレスが変更されました",
+  "email.email_changed.body": "アカウントのメールアドレスは {{new_email}} になりました。このアドレスではサインインできなくなりました。\n\n日時: {{occurred_at}}",
+  "email.email_changed.footer": "ご本人でない場合は、すぐに {{app_name}} のサポートにご連絡ください。",
+
   "email.security_alert.subject": "{{app_name}} アカウントのセキュリティ通知",
   "email.security_alert.heading": "アカウントへの通常と異なるサインイン",
   "email.security_alert.body": "アカウントへのサインインが検出されました: {{reason}}。\n\n日時: {{occurred_at}}\n場所: {{country}} ({{ip}})\nデバイス: {{user_agent}}\n\nご本人の場合は、このメールを無視してかまいません。",

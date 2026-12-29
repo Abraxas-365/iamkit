@@ -36,7 +36,7 @@ var SecurityFamilies = []string{
 // SecurityTypes are single event types of other families that are security
 // class.
 var SecurityTypes = []string{
-	UserLocked, UserUnlocked, UserPasswordChanged, UserPasswordChangeRequired, UserSessionsRevoked,
+	UserLocked, UserUnlocked, UserPasswordChanged, UserPasswordChangeRequired, UserSessionsRevoked, UserEmailChanged,
 }
 
 // RetentionClassOf is the class of an event type: the source of truth the

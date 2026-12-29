@@ -57,6 +57,11 @@
   "email.mfa.body": "Masukkan kode ini untuk memastikan bahwa ini Anda. Kode berlaku selama {{expires_in}} menit.",
   "email.mfa.footer": "Jika Anda tidak mencoba masuk, mungkin ada orang lain yang mengetahui kata sandi Anda: ubah kata sandi Anda.",
 
+  "email.email_changed.subject": "Email {{app_name}} Anda telah diubah",
+  "email.email_changed.heading": "Email Anda telah diubah",
+  "email.email_changed.body": "Akun Anda sekarang menggunakan {{new_email}}. Anda tidak dapat lagi masuk dengan alamat ini.\n\nKapan: {{occurred_at}}",
+  "email.email_changed.footer": "Jika bukan Anda, segera hubungi dukungan {{app_name}}.",
+
   "email.security_alert.subject": "Peringatan keamanan untuk akun {{app_name}} Anda",
   "email.security_alert.heading": "Masuk yang tidak biasa ke akun Anda",
   "email.security_alert.body": "Proses masuk ke akun Anda ditandai: {{reason}}.\n\nKapan: {{occurred_at}}\nDi mana: {{country}} ({{ip}})\nPerangkat: {{user_agent}}\n\nJika itu Anda, abaikan email ini.",

@@ -36,6 +36,17 @@ describe("IdentityClient", () => {
     expect(JSON.parse(calls[1].body)).toEqual({ current_password: "old", new_password: "new" });
   });
 
+  it("changes the email", async () => {
+    const changed = { email: "new@example.org", sessions_revoked: 1, identities_unlinked: 0 };
+    const { fetch, calls } = fakeFetch((call) => ({ body: call.url.includes("/verify") ? changed : { destination: "n•••@example.org", expires_at: "x" } }));
+    const iam = new IdentityClient({ baseUrl: issuer, fetch });
+    expect((await iam.startEmailChange("at", "e", "https://api", "new@example.org", "es")).destination).toBe("n•••@example.org");
+    expect(await iam.verifyEmailChange("at", "e", "https://api", "12345678")).toEqual(changed);
+    expect(calls.map((c) => new URL(c.url).pathname)).toEqual(["/identity/v1/me/email", "/identity/v1/me/email/verify"]);
+    expect(JSON.parse(calls[0].body)).toEqual({ email: "new@example.org", locale: "es" });
+    expect(JSON.parse(calls[1].body)).toEqual({ code: "12345678" });
+  });
+
   it("reads the profile with the token and query boundary", async () => {
     const { fetch, calls } = fakeFetch(() => ({ body: { id: "u" } }));
     await new IdentityClient({ baseUrl: issuer, fetch }).profile("at", "e", "https://api.example.com");

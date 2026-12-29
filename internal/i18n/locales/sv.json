@@ -57,6 +57,11 @@
   "email.mfa.body": "Ange koden för att bekräfta att det är du. Den går ut om {{expires_in}} minuter.",
   "email.mfa.footer": "Om du inte försökte logga in kan någon känna till ditt lösenord: byt det.",
 
+  "email.email_changed.subject": "Din e-postadress hos {{app_name}} har ändrats",
+  "email.email_changed.heading": "Din e-postadress har ändrats",
+  "email.email_changed.body": "Ditt konto använder nu {{new_email}}. Du kan inte längre logga in med den här adressen.\n\nNär: {{occurred_at}}",
+  "email.email_changed.footer": "Om det inte var du, kontakta supporten för {{app_name}} omedelbart.",
+
   "email.security_alert.subject": "Säkerhetsvarning för ditt {{app_name}}-konto",
   "email.security_alert.heading": "Ovanlig inloggning på ditt konto",
   "email.security_alert.body": "En inloggning på ditt konto flaggades: {{reason}}.\n\nNär: {{occurred_at}}\nVar: {{country}} ({{ip}})\nEnhet: {{user_agent}}\n\nOm det var du kan du ignorera det här meddelandet.",

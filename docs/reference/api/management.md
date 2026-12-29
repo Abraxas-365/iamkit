@@ -93,7 +93,9 @@ use `GET|PUT|DELETE /organizations/:id/password-policy` (`min_length`,
 The [sign-in methods](../../guides/sign-in/sign-in-methods.md) policy uses
 `GET|PUT|DELETE /sign-in-policy` (`allow_password`, `allow_email_code`,
 `allow_social`, `allow_passkey` ([passkeys](../../guides/sign-in/mfa.md#passkeys); omitted = keep),
-`allow_password_reset`, `mfa_required`, `mfa_for_federated`,
+`allow_password_reset`, `allow_email_change`
+([change the email](../../guides/sign-in/sessions.md#change-the-email);
+default false, omitted = keep), `mfa_required`, `mfa_for_federated`,
 `allowed_factors` (second-factor kinds, default `["totp","webauthn"]`;
 omitted = keep — see [MFA](../../guides/sign-in/mfa.md#allowed-factors)),
 `allow_signup`, `signup_organization_id`, `signup_group_id`, `require_terms`

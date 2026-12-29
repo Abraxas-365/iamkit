@@ -38,6 +38,14 @@ export const accountTexts: Record<string, string> = {
   "account.phone.verified": "Phone verified.",
   "account.phone.removed": "Phone removed.",
 
+  "account.email.title": "Email",
+  "account.email.hint": "We will send a code to the new address. Your other sessions will be signed out and your social accounts unlinked.",
+  "account.email.new": "New email",
+  "account.email.send": "Send code to new email",
+  "account.email.sent": "We sent a code to %s.",
+  "account.email.verify": "Change email",
+  "account.email.changed": "Email changed.",
+
   "account.password.title": "Password",
   "account.password.current": "Current password",
   "account.password.new": "New password",

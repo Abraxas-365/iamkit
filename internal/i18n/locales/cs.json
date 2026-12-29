@@ -57,6 +57,11 @@
   "email.mfa.body": "Zadejte tento kód a potvrďte, že jste to vy. Platnost vyprší za {{expires_in}} min.",
   "email.mfa.footer": "Pokud jste se nepokoušeli přihlásit, někdo možná zná vaše heslo: změňte ho.",
 
+  "email.email_changed.subject": "Váš e-mail v {{app_name}} byl změněn",
+  "email.email_changed.heading": "Váš e-mail byl změněn",
+  "email.email_changed.body": "Váš účet nyní používá {{new_email}}. S touto adresou se už nemůžete přihlásit.\n\nKdy: {{occurred_at}}",
+  "email.email_changed.footer": "Pokud jste to nebyli vy, ihned kontaktujte podporu {{app_name}}.",
+
   "email.security_alert.subject": "Bezpečnostní upozornění k účtu {{app_name}}",
   "email.security_alert.heading": "Neobvyklé přihlášení k vašemu účtu",
   "email.security_alert.body": "Přihlášení k vašemu účtu bylo označeno: {{reason}}.\n\nKdy: {{occurred_at}}\nKde: {{country}} ({{ip}})\nZařízení: {{user_agent}}\n\nPokud jste to byli vy, můžete tento e-mail ignorovat.",

@@ -119,5 +119,7 @@ func ErrSwitchNeedsSignIn(organization identity.OrganizationID, reason string) e
 // AccountCommands are the self-service changes (authsvc).
 type AccountCommands interface {
 	ChangePassword(ctx context.Context, token Token, input PasswordChange) (PasswordChanged, error)
+	StartEmailChange(ctx context.Context, token Token, input EmailChangeRequest) (EmailCodeSent, error)
+	ConfirmEmailChange(ctx context.Context, token Token, input EmailChangeCode) (EmailChanged, error)
 	SwitchOrganization(ctx context.Context, input Switch) (Issued, error)
 }

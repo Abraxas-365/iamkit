@@ -24,6 +24,10 @@ const (
 	// sign_in — expired or required at sign-in —, reset, or self_service —
 	// POST /identity/v1/me/password).
 	UserPasswordChanged = "user.password_changed"
+	// UserEmailChanged: the user changed their own email (POST
+	// /identity/v1/me/email/verify; data.changes.email, sessions_revoked,
+	// identities_unlinked).
+	UserEmailChanged = "user.email_changed"
 	// UserOrganizationSwitched: a session was refreshed into another
 	// organization of the user (data.from, data.to).
 	UserOrganizationSwitched = "user.organization_switched"

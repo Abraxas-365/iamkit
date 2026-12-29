@@ -45,6 +45,15 @@ func Email(value string) (string, error) {
 	return value, nil
 }
 
+// MaskEmail hides most of an address's local part.
+func MaskEmail(email string) string {
+	local, domain, ok := strings.Cut(email, "@")
+	if !ok || local == "" {
+		return "•••"
+	}
+	return string([]rune(local)[:1]) + "•••@" + domain
+}
+
 // Phone normalizes a phone number to E.164 ("+" then 7 to 15 digits, no
 // leading zero); spaces, dashes, dots and parentheses are dropped.
 func Phone(value string) (string, error) {

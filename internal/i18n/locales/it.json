@@ -57,6 +57,11 @@
   "email.mfa.body": "Inserisci questo codice per confermare che sei tu. Scade tra {{expires_in}} minuti.",
   "email.mfa.footer": "Se non hai provato ad accedere, qualcuno potrebbe conoscere la tua password: cambiala.",
 
+  "email.email_changed.subject": "La tua e-mail di {{app_name}} è stata cambiata",
+  "email.email_changed.heading": "La tua e-mail è stata cambiata",
+  "email.email_changed.body": "Il tuo account ora usa {{new_email}}. Non puoi più accedere con questo indirizzo.\n\nQuando: {{occurred_at}}",
+  "email.email_changed.footer": "Se non eri tu, contatta subito l'assistenza di {{app_name}}.",
+
   "email.security_alert.subject": "Avviso di sicurezza per il tuo account {{app_name}}",
   "email.security_alert.heading": "Accesso insolito al tuo account",
   "email.security_alert.body": "È stato segnalato un accesso al tuo account: {{reason}}.\n\nQuando: {{occurred_at}}\nDove: {{country}} ({{ip}})\nDispositivo: {{user_agent}}\n\nSe eri tu, puoi ignorare questa e-mail.",

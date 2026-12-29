@@ -16,6 +16,11 @@ export interface UserProfileProps extends AccountWidgetProps {
    * to users, so a property never set must be listed here to appear).
    */
   fields?: ProfileField[];
+  /**
+   * Shows the form that changes the email. Default: false. Turn it on when
+   * the environment's sign-in policy allows it (`allow_email_change`).
+   */
+  changeEmail?: boolean;
   /** Called after the name, avatar or properties were saved. */
   onSaved?: () => void;
 }
@@ -45,6 +50,8 @@ function Profile(props: UserProfileProps) {
   const [saved, setSaved] = useState("");
   const [pending, setPending] = useState<{ phone: string; destination: string }>();
   const [phoneNotice, setPhoneNotice] = useState("");
+  const [emailSent, setEmailSent] = useState("");
+  const [emailNotice, setEmailNotice] = useState("");
   const profile = me.profile;
   const fields = props.fields ?? inferFields(me.properties);
 
@@ -105,6 +112,21 @@ function Profile(props: UserProfileProps) {
     }
   };
 
+  const startEmail = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setEmailNotice("");
+    const destination = await me.email.start(field(e.currentTarget, "new_email").trim());
+    if (destination !== undefined) setEmailSent(destination);
+  };
+
+  const verifyEmail = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (await me.email.verify(field(e.currentTarget, "email_code").trim())) {
+      setEmailSent("");
+      setEmailNotice(t("account.email.changed"));
+    }
+  };
+
   return (
     <div {...part("root")}>
       <h2 {...part("title")}>{t("account.profile.title")}</h2>
@@ -114,7 +136,7 @@ function Profile(props: UserProfileProps) {
         <Field k={k} label={t("account.profile.name")} name="name" defaultValue={profile.name} autoComplete="name" required />
         <Field k={k} label={t("account.profile.avatar")} name="avatar_url" type="url" defaultValue={profile.avatar_url} autoComplete="photo" />
         {profile.username ? <Field k={k} label={t("account.profile.username")} name="username" defaultValue={profile.username} readOnly /> : null}
-        <Field k={k} label={t("account.profile.email")} name="email" defaultValue={profile.email} readOnly />
+        <Field k={k} key={profile.email} label={t("account.profile.email")} name="email" defaultValue={profile.email} readOnly />
         <p {...part("meta")}>{profile.email_verified ? t("account.profile.verified") : t("account.profile.unverified")}</p>
         <button type="submit" disabled={me.busy} {...part("button")}>
           {t("account.save")}
@@ -147,6 +169,33 @@ function Profile(props: UserProfileProps) {
             {t("account.save")}
           </button>
         </form>
+      ) : null}
+
+      {props.changeEmail ? (
+        <section {...part("section")} aria-label={t("account.email.title")}>
+          <h3 {...part("subtitle")}>{t("account.email.title")}</h3>
+          <Notice k={k}>{emailNotice}</Notice>
+          {emailSent ? (
+            <form onSubmit={verifyEmail} {...part("form")} aria-label={t("account.email.verify")}>
+              <Notice k={k}>{t("account.email.sent", emailSent)}</Notice>
+              <Field k={k} label={t("account.code")} name="email_code" inputMode="numeric" autoComplete="one-time-code" required />
+              <button type="submit" disabled={me.busy} {...part("button")}>
+                {t("account.email.verify")}
+              </button>
+              <button type="button" onClick={() => setEmailSent("")} {...part("secondary")}>
+                {t("account.cancel")}
+              </button>
+            </form>
+          ) : (
+            <form onSubmit={startEmail} {...part("form")} aria-label={t("account.email.send")}>
+              <p {...part("meta")}>{t("account.email.hint")}</p>
+              <Field k={k} label={t("account.email.new")} name="new_email" type="email" autoComplete="email" required />
+              <button type="submit" disabled={me.busy} {...part("button")}>
+                {t("account.email.send")}
+              </button>
+            </form>
+          )}
+        </section>
       ) : null}
 
       <section {...part("section")} aria-label={t("account.phone.title")}>

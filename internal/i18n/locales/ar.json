@@ -58,6 +58,11 @@
   "email.mfa.body": "أدخل هذا الرمز لتأكيد هويتك. تنتهي صلاحيته خلال {{expires_in}} دقيقة.",
   "email.mfa.footer": "إذا لم تحاول تسجيل الدخول، فقد يعرف شخص آخر كلمة مرورك: غيّرها.",
 
+  "email.email_changed.subject": "تم تغيير بريدك الإلكتروني في {{app_name}}",
+  "email.email_changed.heading": "تم تغيير بريدك الإلكتروني",
+  "email.email_changed.body": "يستخدم حسابك الآن {{new_email}}. لم يعد بإمكانك تسجيل الدخول بهذا العنوان.\n\nمتى: {{occurred_at}}",
+  "email.email_changed.footer": "إذا لم تكن أنت، فتواصل مع دعم {{app_name}} فورًا.",
+
   "email.security_alert.subject": "تنبيه أمني لحسابك في {{app_name}}",
   "email.security_alert.heading": "تسجيل دخول غير معتاد إلى حسابك",
   "email.security_alert.body": "تم وضع علامة على تسجيل دخول إلى حسابك: {{reason}}.\n\nمتى: {{occurred_at}}\nأين: {{country}} ({{ip}})\nالجهاز: {{user_agent}}\n\nإذا كنت أنت، فيمكنك تجاهل هذه الرسالة.",

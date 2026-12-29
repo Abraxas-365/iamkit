@@ -57,6 +57,11 @@
   "email.mfa.body": "输入此验证码以确认是你本人。验证码将在 {{expires_in}} 分钟后过期。",
   "email.mfa.footer": "如果你没有尝试登录，可能有人知道你的密码：请修改密码。",
 
+  "email.email_changed.subject": "您的 {{app_name}} 邮箱已更改",
+  "email.email_changed.heading": "您的邮箱已更改",
+  "email.email_changed.body": "您的账户现在使用 {{new_email}}。您无法再使用此地址登录。\n\n时间: {{occurred_at}}",
+  "email.email_changed.footer": "如果不是您本人，请立即联系 {{app_name}} 支持团队。",
+
   "email.security_alert.subject": "{{app_name}} 账户安全提醒",
   "email.security_alert.heading": "账户出现异常登录",
   "email.security_alert.body": "您的账户有一次登录被标记：{{reason}}。\n\n时间: {{occurred_at}}\n位置: {{country}} ({{ip}})\n设备: {{user_agent}}\n\n如果是您本人操作，可以忽略此邮件。",

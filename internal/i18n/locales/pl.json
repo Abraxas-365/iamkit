@@ -57,6 +57,11 @@
   "email.mfa.body": "Wpisz ten kod, aby potwierdzić, że to Ty. Kod wygaśnie za {{expires_in}} min.",
   "email.mfa.footer": "Jeśli to nie Ty próbujesz się zalogować, ktoś może znać Twoje hasło: zmień je.",
 
+  "email.email_changed.subject": "Zmieniono Twój adres e-mail w {{app_name}}",
+  "email.email_changed.heading": "Zmieniono Twój adres e-mail",
+  "email.email_changed.body": "Twoje konto używa teraz adresu {{new_email}}. Nie możesz już logować się za pomocą tego adresu.\n\nKiedy: {{occurred_at}}",
+  "email.email_changed.footer": "Jeśli to nie Ty, natychmiast skontaktuj się z pomocą {{app_name}}.",
+
   "email.security_alert.subject": "Alert bezpieczeństwa dla Twojego konta {{app_name}}",
   "email.security_alert.heading": "Nietypowe logowanie na Twoje konto",
   "email.security_alert.body": "Logowanie na Twoje konto zostało oznaczone: {{reason}}.\n\nKiedy: {{occurred_at}}\nGdzie: {{country}} ({{ip}})\nUrządzenie: {{user_agent}}\n\nJeśli to Ty, zignoruj tę wiadomość.",

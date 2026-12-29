@@ -147,6 +147,25 @@ export class IdentityClient {
     return this.http.json(withQuery("/identity/v1/me/password", { environment_id: environmentId, audience }), { current_password: currentPassword, new_password: newPassword }, accessToken);
   }
 
+  /**
+   * Emails a code to the address the token's user wants to change to. The
+   * environment's sign-in policy must allow it (else a 403
+   * `EMAIL_CHANGE_DISABLED` error) and the sign-in be recent; an email an
+   * organization manages is a 403 `EMAIL_MANAGED`.
+   */
+  startEmailChange(accessToken: string, environmentId: string, audience: string, email: string, locale?: string): Promise<{ destination: string; expires_at: string }> {
+    return this.http.json(withQuery("/identity/v1/me/email", { environment_id: environmentId, audience }), { email, locale }, accessToken);
+  }
+
+  /**
+   * Enters that code (a wrong one is 422 `INVALID_CODE`, an address another
+   * account has 409 `EMAIL_TAKEN`). The user's other sessions end and their
+   * social accounts are unlinked.
+   */
+  verifyEmailChange(accessToken: string, environmentId: string, audience: string, code: string, locale?: string): Promise<{ email: string; sessions_revoked: number; identities_unlinked: number }> {
+    return this.http.json(withQuery("/identity/v1/me/email/verify", { environment_id: environmentId, audience }), { code, locale }, accessToken);
+  }
+
   /** Ends the token's session. */
   async logout(accessToken: string, environmentId: string, audience: string): Promise<void> {
     await this.http.json("/identity/v1/logout", { environment_id: environmentId, audience }, accessToken);

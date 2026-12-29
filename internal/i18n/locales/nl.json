@@ -57,6 +57,11 @@
   "email.mfa.body": "Voer deze code in om te bevestigen dat jij het bent. Hij verloopt over {{expires_in}} minuten.",
   "email.mfa.footer": "Heb je niet geprobeerd in te loggen? Dan kent iemand misschien je wachtwoord: wijzig het.",
 
+  "email.email_changed.subject": "Je e-mailadres bij {{app_name}} is gewijzigd",
+  "email.email_changed.heading": "Je e-mailadres is gewijzigd",
+  "email.email_changed.body": "Je account gebruikt nu {{new_email}}. Je kunt niet meer inloggen met dit adres.\n\nWanneer: {{occurred_at}}",
+  "email.email_changed.footer": "Als jij het niet was, neem dan direct contact op met de support van {{app_name}}.",
+
   "email.security_alert.subject": "Beveiligingsmelding voor je {{app_name}}-account",
   "email.security_alert.heading": "Ongebruikelijke aanmelding bij je account",
   "email.security_alert.body": "Een aanmelding bij je account is gemarkeerd: {{reason}}.\n\nWanneer: {{occurred_at}}\nWaar: {{country}} ({{ip}})\nApparaat: {{user_agent}}\n\nAls jij het was, kun je deze e-mail negeren.",

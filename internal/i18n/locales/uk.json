@@ -57,6 +57,11 @@
   "email.mfa.body": "Введіть цей код, щоб підтвердити, що це ви. Він дійсний ще {{expires_in}} хв.",
   "email.mfa.footer": "Якщо ви не намагалися увійти, можливо, хтось знає ваш пароль: змініть його.",
 
+  "email.email_changed.subject": "Вашу електронну адресу в {{app_name}} змінено",
+  "email.email_changed.heading": "Вашу електронну адресу змінено",
+  "email.email_changed.body": "Тепер ваш обліковий запис використовує {{new_email}}. Увійти з цією адресою більше не можна.\n\nКоли: {{occurred_at}}",
+  "email.email_changed.footer": "Якщо це були не ви, негайно зверніться до підтримки {{app_name}}.",
+
   "email.security_alert.subject": "Сповіщення безпеки для вашого облікового запису {{app_name}}",
   "email.security_alert.heading": "Незвичний вхід до вашого облікового запису",
   "email.security_alert.body": "Вхід до вашого облікового запису позначено як підозрілий: {{reason}}.\n\nКоли: {{occurred_at}}\nДе: {{country}} ({{ip}})\nПристрій: {{user_agent}}\n\nЯкщо це були ви, просто проігноруйте цей лист.",

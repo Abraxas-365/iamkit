@@ -167,7 +167,7 @@ const eventNamed: Record<string, string> = {
   'waitlist.deleted': t('Waitlist entry deleted'), 'waitlist.completed': t('Waitlist sign-up completed'),
   'risk.detected': t('Risk detected at sign-in'), 'sign_in.blocked': t('Sign-in blocked'),
   'login.failed': t('Sign-in failed'), 'session.created': t('Signed in'), 'session.revoked': t('Session ended'),
-  'user.sessions_revoked': t('Signed out everywhere'), 'user.password_change_required': t('Password change required'), 'user.password_changed': t('Password changed'),
+  'user.sessions_revoked': t('Signed out everywhere'), 'user.password_change_required': t('Password change required'), 'user.password_changed': t('Password changed'), 'user.email_changed': t('Email changed'),
   'user.signed_up': t('User signed up'), 'user.provisioned': t('User provisioned by the directory'), 'user.deprovisioned': t('User deprovisioned by the directory'),
   'application.resource_linked': t('Linked a resource to an application'), 'application.resource_unlinked': t('Unlinked a resource from an application'),
   'org_setup_link.used': t('Setup link opened'), 'group.members_changed': t('Changed group members'), 'grant.updated': t('Set a grant'), 'grant.deleted': t('Removed a grant'),

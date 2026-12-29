@@ -4,6 +4,28 @@ Changes that can affect existing deployments, newest first. Each entry lists
 its **incompatible changes** first: what behaved differently before, and what
 to do about it.
 
+## Unreleased — Users change their own email
+
+### Added
+
+- Users can change their own email, when the environment allows it: **Change
+  their own email** in the sign-in methods, off by default
+  (`allow_email_change`, `iam sign-in-policy set --allow-email-change`). It
+  asks for a recent sign-in and a code sent to the new address. The current
+  session stays, the others end, social accounts are unlinked and the old
+  address gets a notice. Users managed by a directory or an organization's
+  single sign-on cannot change it.
+- `POST /identity/v1/me/email` and `…/verify`, with methods in the Go,
+  `@iamkit/js` and `@iamkit/node` SDKs, and `<UserProfile changeEmail>` in
+  `@iamkit/react`.
+- Event `user.email_changed` and email purpose `email_changed`. A delivery
+  webhook receives that purpose only after the switch is on.
+
+### Upgrade
+
+- Migration 032 adds a column to `sign_in_policies` and the table
+  `email_changes`.
+
 ## Unreleased — Deployment language
 
 ### Incompatible changes

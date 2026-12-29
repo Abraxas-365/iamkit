@@ -46,6 +46,7 @@ export {
   type ApiKeyPage,
   type CodeSent as FactorCodeSent,
   type ConnectedApp,
+  type EmailChanged,
   type Factor,
   type FactorSummary,
   type IssuedApiKey,

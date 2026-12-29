@@ -741,8 +741,8 @@ func TestCodeHelpers(t *testing.T) {
 	if !bytes.Equal((&secrets{}).Hash("x"), (&secrets{}).Hash("x")) {
 		t.Fatal("hash")
 	}
-	if mfa.MaskEmail("alice@example.com") != "a•••@example.com" || mfa.MaskPhone("+14155550100") != "+1••••••••00" {
-		t.Fatalf("masks %q %q", mfa.MaskEmail("alice@example.com"), mfa.MaskPhone("+14155550100"))
+	if identity.MaskEmail("alice@example.com") != "a•••@example.com" || mfa.MaskPhone("+14155550100") != "+1••••••••00" {
+		t.Fatalf("masks %q %q", identity.MaskEmail("alice@example.com"), mfa.MaskPhone("+14155550100"))
 	}
 }
 

@@ -51,6 +51,12 @@ Purpose `mfa` carries a 6-digit [second-factor](../guides/sign-in/mfa.md) code
 operator adds `email` to the sign-in policy's `allowed_factors`, so existing
 webhooks never receive it unexpectedly.
 
+Purpose `email_changed` tells the **old** address that the user
+[changed their email](../guides/sign-in/sessions.md#change-the-email). It
+carries no code: `new_email` (masked) and `occurred_at`. It is sent only while
+the sign-in policy's `allow_email_change` is on; the code to the new address
+uses `email_verification`.
+
 ## SMS webhook
 
 The SMS provider `webhook` (`PUT …/sms`) receives the same signed POST

@@ -148,6 +148,11 @@ func placeholderValues(m authentication.Message, appName, locale string) map[str
 			values[authentication.PlaceholderExpiresAt] = i18n.Date(locale, *m.ExpiresAt)
 		}
 	case authentication.PurposeTest, authentication.PurposeWaitlistJoined, authentication.PurposeWaitlistRejected:
+	case authentication.PurposeEmailChanged:
+		values[authentication.PlaceholderNewEmail] = singleLine(m.NewEmail)
+		if m.OccurredAt != nil {
+			values[authentication.PlaceholderOccurredAt] = i18n.Date(locale, *m.OccurredAt) + " " + m.OccurredAt.UTC().Format("15:04 UTC")
+		}
 	case authentication.PurposeSecurityAlert:
 		reason := "email.security_alert.reason." + m.Detection
 		values[authentication.PlaceholderReason] = i18n.T(locale, reason)

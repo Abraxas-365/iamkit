@@ -176,7 +176,7 @@ func NewSignInPolicyRepository(db *sqlx.DB) *SignInPolicyRepository {
 	return &SignInPolicyRepository{db}
 }
 
-const signInColumns = `allow_password,allow_email_code,allow_social,allow_passkey,allow_password_reset,mfa_required,mfa_for_federated,allow_signup,signup_organization_id,signup_group_id,require_terms,waitlist,waitlist_signup_url,session_idle_ttl_seconds,session_max_ttl_seconds,updated_at`
+const signInColumns = `allow_password,allow_email_code,allow_social,allow_passkey,allow_password_reset,allow_email_change,mfa_required,mfa_for_federated,allow_signup,signup_organization_id,signup_group_id,require_terms,waitlist,waitlist_signup_url,session_idle_ttl_seconds,session_max_ttl_seconds,updated_at`
 
 func (r *SignInPolicyRepository) GetSignInPolicy(ctx context.Context, environment identity.EnvironmentID) (authentication.SignInPolicy, error) {
 	var row struct {
@@ -207,16 +207,16 @@ func (r *SignInPolicyRepository) SetSignInPolicy(ctx context.Context, m authenti
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO sign_in_policies (environment_id,allow_password,allow_email_code,allow_social,allow_password_reset,mfa_required,mfa_for_federated,
 			allow_signup,signup_organization_id,signup_group_id,allowed_factors,allow_passkey,require_terms,waitlist,waitlist_auto_approve_domains,waitlist_signup_url,
-			session_idle_ttl_seconds,session_max_ttl_seconds,updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,now())
+			session_idle_ttl_seconds,session_max_ttl_seconds,allow_email_change,updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,now())
 		ON CONFLICT (environment_id) DO UPDATE SET allow_password=$2,allow_email_code=$3,allow_social=$4,allow_password_reset=$5,
 			mfa_required=$6,mfa_for_federated=$7,allow_signup=$8,signup_organization_id=$9,signup_group_id=$10,allowed_factors=$11,allow_passkey=$12,require_terms=$13,
 			waitlist=$14,waitlist_auto_approve_domains=$15,waitlist_signup_url=$16,
-			session_idle_ttl_seconds=$17,session_max_ttl_seconds=$18,updated_at=now()`,
+			session_idle_ttl_seconds=$17,session_max_ttl_seconds=$18,allow_email_change=$19,updated_at=now()`,
 		m.Environment, p.AllowPassword, p.AllowEmailCode, p.AllowSocial, p.AllowPasswordReset, p.MFARequired, p.MFAForFederated,
 		p.AllowSignup, p.SignupOrganization, p.SignupGroup, pq.Array(p.AllowedFactors), p.PasskeyAllowed(), p.TermsRequired(),
 		p.WaitlistOn(), pq.Array(append([]string{}, p.WaitlistAutoApproveDomains...)), p.WaitlistURL(),
-		int64(p.SessionIdle().Seconds()), int64(p.SessionMax().Seconds()))
+		int64(p.SessionIdle().Seconds()), int64(p.SessionMax().Seconds()), p.EmailChangeOn())
 	var pg *pq.Error
 	if errors.As(err, &pg) && pg.Code == "23503" {
 		// The sign-up organization or group is not the environment's.

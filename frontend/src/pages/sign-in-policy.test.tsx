@@ -72,6 +72,16 @@ it('turns password sign-in off, which also turns off reset', async () => {
   await waitFor(() => expect(calls.at(-1)).toEqual({ method: 'DELETE', path: `${env}/sign-in-policy`, body: undefined }))
 })
 
+it('lets users change their own email', async () => {
+  const u = userEvent.setup()
+  open('sign-in-policy')
+  const change = await screen.findByRole('switch', { name: 'Change their own email' })
+  expect(change.getAttribute('aria-checked') ?? String((change as HTMLInputElement).checked)).toBe('false')
+  await u.click(change)
+  await u.click(screen.getByRole('button', { name: 'Save methods' }))
+  await waitFor(() => expect(calls[0]).toMatchObject({ method: 'PUT', path: `${env}/sign-in-policy`, body: { allow_email_change: true } }))
+})
+
 it('warns when only organization SSO remains', async () => {
   const u = userEvent.setup()
   open('sign-in-policy')

@@ -56,6 +56,11 @@
   "email.mfa.body": "Enter this code to confirm it's you. It expires in {{expires_in}} minutes.",
   "email.mfa.footer": "If you didn't try to sign in, someone may know your password: change it.",
 
+  "email.email_changed.subject": "Your {{app_name}} email was changed",
+  "email.email_changed.heading": "Your email was changed",
+  "email.email_changed.body": "Your account now uses {{new_email}}. You can no longer sign in with this address.\n\nWhen: {{occurred_at}}",
+  "email.email_changed.footer": "If it wasn't you, contact {{app_name}} support right away.",
+
   "email.security_alert.subject": "Security alert for your {{app_name}} account",
   "email.security_alert.heading": "Unusual sign-in to your account",
   "email.security_alert.body": "A sign-in to your account was flagged: {{reason}}.\n\nWhen: {{occurred_at}}\nWhere: {{country}} ({{ip}})\nDevice: {{user_agent}}\n\nIf this was you, you can ignore this email.",

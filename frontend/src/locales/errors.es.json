@@ -1,4 +1,12 @@
 {
+  "add a passkey before changing your email: your social sign-in will be unlinked": "Añade una llave de acceso antes de cambiar tu correo: tu inicio de sesión social se desvinculará",
+  "another account already uses this email": "Otra cuenta ya usa este correo",
+  "changing your email is not available; contact your administrator": "No se puede cambiar el correo; contacta con tu administrador",
+  "connected apps cannot change the email": "Las aplicaciones conectadas no pueden cambiar el correo",
+  "impersonated sessions cannot change the email": "Las sesiones suplantadas no pueden cambiar el correo",
+  "sign in again to change your email": "Inicia sesión de nuevo para cambiar tu correo",
+  "this email is managed by an organization; contact its administrator": "Una organización gestiona este correo; contacta con su administrador",
+  "this is already your email": "Este ya es tu correo",
   "API key not found": "No se encontró la clave de API",
   "API key permission {{0}} is not a permission of the resource": "El permiso de clave de API {{0}} no es un permiso del recurso",
   "API key permissions must be permissions of the resource, and none on the IAM resource": "Los permisos de la clave de API deben ser permisos del recurso, y ninguno en el recurso IAM",

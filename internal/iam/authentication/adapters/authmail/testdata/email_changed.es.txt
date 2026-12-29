@@ -1,0 +1,10 @@
+Subject: Se cambió tu correo de Acme
+
+Se cambió tu correo
+
+Tu cuenta ahora usa a•••@example.org. Ya no puedes iniciar sesión con esta dirección.
+
+Cuándo: 4 de octubre de 2026 12:00 UTC
+
+--
+Si no fuiste tú, contacta de inmediato al soporte de Acme.

@@ -23,6 +23,8 @@ export interface SignInPolicy {
   allow_social: boolean
   allow_passkey: boolean
   allow_password_reset: boolean
+  /** Users change their own email (POST /identity/v1/me/email). */
+  allow_email_change: boolean
   mfa_required: boolean
   mfa_for_federated: boolean
   allow_signup: boolean
@@ -160,6 +162,12 @@ export default function SignInPolicyPage() {
           </SettingsList>
           {factors.includes('email') && <p role="note" className="border-t px-4 py-3 text-xs text-muted-foreground">{rich('Email codes use the environment\'s email delivery with purpose {{code}}; a custom webhook must handle it.', { code: <code className="text-xs">{'mfa'}</code> })}</p>}
         </div>
+      </SettingsSection>
+
+      <SettingsSection title={t('User accounts')} description={t('What people may change about their own account in your applications.')}>
+        <SettingsList>
+          <SwitchField variant="row" icon={<Mail />} label={t('Change their own email')} hint={t('After a recent sign-in and a code sent to the new address. Their other sessions end, social accounts are unlinked and the old address gets a notice. Users of a directory or an organization\'s SSO cannot.')} checked={!!draft.allow_email_change} disabled={locked} onCheckedChange={v => set('allow_email_change', v)} />
+        </SettingsList>
       </SettingsSection>
 
       <SettingsSection title={t('Session length')} description={t('How long people stay signed in to your applications. MCP servers have their own.')}>

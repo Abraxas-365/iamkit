@@ -597,6 +597,23 @@ type Transaction interface {
 	// user.password_changed (data.method self_service, sessions_revoked) and
 	// returns how many sessions ended.
 	ChangeOwnPassword(ctx context.Context, environment identity.EnvironmentID, user identity.UserID, current identity.SessionID, hash string) (int, error)
+	// EmailAccount locks the active human user and reads what decides
+	// whether they may change their own email from session; Unauthorized
+	// when there is none.
+	EmailAccount(ctx context.Context, environment identity.EnvironmentID, user identity.UserID, session identity.SessionID) (EmailAccount, error)
+	// EmailRequiresSSO reports whether an organization that verified email's
+	// domain enforces single sign-on, unless user bypasses it there.
+	EmailRequiresSSO(ctx context.Context, environment identity.EnvironmentID, user identity.UserID, email string) (bool, error)
+	// EmailChange and SaveEmailChange read (zero when there is none) and
+	// store the user's pending change, under EmailAccount's lock.
+	EmailChange(ctx context.Context, environment identity.EnvironmentID, user identity.UserID) (EmailChange, error)
+	SaveEmailChange(ctx context.Context, environment identity.EnvironmentID, user identity.UserID, change EmailChange) error
+	// ChangeOwnEmail makes email the user's verified address without ending
+	// the session current: every other session and pending sign-in of the
+	// user ends, emailed codes are spent and social identities unlinked. It
+	// records user.email_changed. An address another user has is
+	// ErrEmailTaken.
+	ChangeOwnEmail(ctx context.Context, environment identity.EnvironmentID, user identity.UserID, current identity.SessionID, email string) (EmailChanged, error)
 	// SwitchSession moves a live, non-impersonated session into another
 	// organization of the user: it opens session there (same application,
 	// resource, amr, authenticated_at and expiry as from) and ends from, in

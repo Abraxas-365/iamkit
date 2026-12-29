@@ -20,19 +20,9 @@ func (h *Tokens) ChangePassword(c *fiber.Ctx) error {
 	if err := c.BodyParser(&input); err != nil {
 		return errx.Validation("invalid request")
 	}
-	environment, audience := input.Environment, input.Audience
-	if environment == "" {
-		environment = c.Query("environment_id")
-	}
-	if audience == "" {
-		audience = c.Query("audience")
-	}
-	token, err := h.selfToken(c, environment, audience)
+	token, err := h.accountToken(c, input.sessionSelf)
 	if err != nil {
 		return err
-	}
-	if h.account == nil {
-		return errx.NotFound("resource not found")
 	}
 	if err := input.PasswordChange.Validate(); err != nil {
 		return err

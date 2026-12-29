@@ -1,4 +1,10 @@
 {
+  "After a recent sign-in and a code sent to the new address. Their other sessions end, social accounts are unlinked and the old address gets a notice. Users of a directory or an organization's SSO cannot.": "Tras un inicio de sesión reciente y un código enviado a la nueva dirección. Sus otras sesiones terminan, las cuentas sociales se desvinculan y la dirección anterior recibe un aviso. Los usuarios de un directorio o del SSO de una organización no pueden.",
+  "Change their own email": "Cambiar su propio correo",
+  "Email changed": "Correo cambiado",
+  "Email changed (to the old address)": "Correo cambiado (a la dirección anterior)",
+  "User accounts": "Cuentas de usuario",
+  "What people may change about their own account in your applications.": "Qué pueden cambiar las personas de su propia cuenta en tus aplicaciones.",
   " (email never verified)": " (correo nunca verificado)",
   " The list of languages could not be loaded.": " No se pudo cargar la lista de idiomas.",
   " · signed requests": " · solicitudes firmadas",

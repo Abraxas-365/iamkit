@@ -1195,6 +1195,9 @@ type SignInPolicy struct {
 	AllowPasskey *bool `json:"allow_passkey,omitempty"`
 	// AllowPasswordReset needs AllowPassword.
 	AllowPasswordReset bool `json:"allow_password_reset"`
+	// AllowEmailChange lets users change their own email (default false). Nil
+	// keeps the stored value.
+	AllowEmailChange *bool `json:"allow_email_change,omitempty"`
 	// MFARequired and MFAForFederated apply to every organization on top of
 	// its own MFA policy.
 	MFARequired     bool `json:"mfa_required"`

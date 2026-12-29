@@ -70,6 +70,10 @@ email, phone with verification, and the custom profile properties.
   does not publish the environment's user schema to users, so by default the
   form shows the primitive properties the profile already has; list a property
   that was never set to make it appear.
+- `changeEmail?: boolean` (default `false`) — shows the form that
+  [changes the email](../../guides/sign-in/sessions.md#change-the-email). Set it
+  when the environment's sign-in policy has `allow_email_change` on; IAMKit
+  refuses the change otherwise.
 - `onSaved?()`.
 
 Phone verification sends a code by SMS (`POST /me/phone`) and confirms it
@@ -158,7 +162,7 @@ answer `false` or `undefined` instead of throwing, and reload what they changed.
 
 | Hook | Returns |
 | --- | --- |
-| `useAccount()` | `profile`, `properties`, `missing` (required properties still to fill in), `updateProfile({name?, avatarUrl?})`, `updateProperties(patch)` (`null` removes a key), `phone.start/verify/remove`, `changePassword` |
+| `useAccount()` | `profile`, `properties`, `missing` (required properties still to fill in), `updateProfile({name?, avatarUrl?})`, `updateProperties(patch)` (`null` removes a key), `phone.start/verify/remove`, `email.start/verify`, `changePassword` |
 | `usePassword()` | `changePassword(current, next)` |
 | `useSessions({limit?, offset?})` | `sessions`, `page`, `revoke(id)`, `revokeOthers()` |
 | `useConnectedApps({organizationId?})` | `apps`, `disconnect(app)` |

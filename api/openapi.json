@@ -3717,6 +3717,41 @@
         ],
         "type": "object"
       },
+      "EmailChanged": {
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "identities_unlinked": {
+            "type": "integer"
+          },
+          "sessions_revoked": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "email",
+          "identities_unlinked",
+          "sessions_revoked"
+        ],
+        "type": "object"
+      },
+      "EmailCodeSent": {
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "destination",
+          "expires_at"
+        ],
+        "type": "object"
+      },
       "Enrollment": {
         "properties": {
           "factor_id": {
@@ -10907,6 +10942,12 @@
       },
       "SignInPolicy": {
         "properties": {
+          "allow_email_change": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "allow_email_code": {
             "type": "boolean"
           },
@@ -11002,6 +11043,7 @@
           }
         },
         "required": [
+          "allow_email_change",
           "allow_email_code",
           "allow_passkey",
           "allow_password",
@@ -11025,6 +11067,12 @@
       },
       "SignInPolicyInput": {
         "properties": {
+          "allow_email_change": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
           "allow_email_code": {
             "type": "boolean"
           },
@@ -37011,6 +37059,168 @@
             "description": "Server error"
           }
         },
+        "tags": [
+          "Identity API"
+        ]
+      }
+    },
+    "/identity/v1/me/email": {
+      "post": {
+        "operationId": "postIdentityMeEmail",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "audience",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "environment_id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "audience": {
+                    "type": "string"
+                  },
+                  "email": {
+                    "type": "string"
+                  },
+                  "environment_id": {
+                    "type": "string"
+                  },
+                  "locale": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCodeSent"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              },
+              "text/plain": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "StartEmailChange is POST /identity/v1/me/email {\"email\"}: emails a code to the new address and answers 202 with the masked destination.",
+        "tags": [
+          "Identity API"
+        ]
+      }
+    },
+    "/identity/v1/me/email/verify": {
+      "post": {
+        "operationId": "postIdentityMeEmailVerify",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "audience",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "environment_id",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "audience": {
+                    "type": "string"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "environment_id": {
+                    "type": "string"
+                  },
+                  "locale": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailChanged"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              },
+              "text/plain": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "summary": "ConfirmEmailChange is POST /identity/v1/me/email/verify {\"code\"}: the address becomes the user's verified email.",
         "tags": [
           "Identity API"
         ]

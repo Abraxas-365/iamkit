@@ -325,15 +325,6 @@ type Verification struct {
 	RecoveryCodes []string
 }
 
-// MaskEmail hides most of an address's local part.
-func MaskEmail(email string) string {
-	local, domain, ok := strings.Cut(email, "@")
-	if !ok || local == "" {
-		return "•••"
-	}
-	return local[:1] + "•••@" + domain
-}
-
 // MaskPhone keeps the country prefix sign and the last two digits.
 func MaskPhone(phone string) string {
 	if len(phone) < 4 {

@@ -57,6 +57,11 @@
   "email.mfa.body": "Siz olduğunuzu onaylamak için bu kodu girin. Kodun süresi {{expires_in}} dakika içinde dolar.",
   "email.mfa.footer": "Giriş yapmaya çalışmadıysanız birisi şifrenizi biliyor olabilir: şifrenizi değiştirin.",
 
+  "email.email_changed.subject": "{{app_name}} e-posta adresiniz değiştirildi",
+  "email.email_changed.heading": "E-posta adresiniz değiştirildi",
+  "email.email_changed.body": "Hesabınız artık {{new_email}} adresini kullanıyor. Bu adresle artık giriş yapamazsınız.\n\nNe zaman: {{occurred_at}}",
+  "email.email_changed.footer": "Siz yapmadıysanız hemen {{app_name}} desteğiyle iletişime geçin.",
+
   "email.security_alert.subject": "{{app_name}} hesabınız için güvenlik uyarısı",
   "email.security_alert.heading": "Hesabınıza olağan dışı giriş",
   "email.security_alert.body": "Hesabınıza yapılan bir giriş işaretlendi: {{reason}}.\n\nNe zaman: {{occurred_at}}\nNerede: {{country}} ({{ip}})\nCihaz: {{user_agent}}\n\nSiz yaptıysanız bu e-postayı yok sayabilirsiniz.",

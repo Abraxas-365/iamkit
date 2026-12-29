@@ -136,6 +136,48 @@ application session: impersonated tokens, API keys and machine users get 403.
 
 The route is rate limited (10 calls per minute per client address).
 
+## Change the email
+
+Off by default. Turn on **Change their own email** under **Sign-in → Sign-in
+methods** (`allow_email_change` of the [sign-in policy](sign-in-methods.md),
+`iam sign-in-policy set --allow-email-change`); until then both routes answer
+**403 `EMAIL_CHANGE_DISABLED`**.
+
+1. `POST /identity/v1/me/email?environment_id=ENV&audience=AUD` with
+   `{"email": "new@example.org"}` sends an 8-digit code to the new address (202
+   `{"destination", "expires_at"}`). The email stays as it is.
+2. `POST /identity/v1/me/email/verify` with `{"code": "…"}` changes it and
+   answers `{"email", "sessions_revoked", "identities_unlinked"}`.
+
+It takes the same user token as the password change and a recent sign-in
+(**403 `REAUTHENTICATION_REQUIRED`** otherwise). Only your own applications can
+change the email. A third party's session gets 403: an MCP client, or an OAuth
+client whose [`consent_policy`](../applications/protect-mcp-server.md#which-clients-ask)
+is `required`. An OAuth client you register starts as `skip`, so set `required`
+on the ones that belong to someone else.
+
+Once the code is entered:
+
+- The new address is the user's verified email, and the old one no longer
+  signs in.
+- The current session stays; every other one ends, with outstanding codes and
+  sign-ins waiting for a second factor.
+- [Social accounts](../enterprise/social-login.md) are unlinked, because they
+  were linked for the old address. One that has the new email links again at
+  its next sign-in when the connection links by email.
+- The old address gets an `email_changed` notice with the new one masked, and
+  `user.email_changed` is emitted.
+
+| Answer | When |
+|---|---|
+| 403 `EMAIL_MANAGED` | A directory (SCIM) or an organization's single sign-on manages the user, or an organization enforces single sign-on for the domain of the current or the new address |
+| 422 `SIGN_IN_METHOD_REQUIRED` | The user only signs in with social accounts and would be left with no way in; they add a passkey first |
+| 422 `INVALID_CODE` | The code is wrong, expired (5 minutes) or had five wrong attempts |
+| 409 `EMAIL_TAKEN` | Another account has the address. Only a correct code gets this answer, so the route does not reveal who has an account |
+| 429 `CODE_COOLDOWN` / `CODE_LIMIT` | A code was sent less than 30 seconds ago, or 10 in the last hour |
+
+An address that a [restriction](risk-signals.md) denies is refused as at sign-up.
+
 ## Switch organization
 
 A user who belongs to several organizations moves a session between them with
@@ -167,11 +209,13 @@ normal sign-in to the target would require:
 ## SDKs
 
 - JavaScript (`@iamkit/js`): `createAccount(...)` has `sessions.list`,
-  `sessions.revoke`, `sessions.revokeOthers`, `changePassword` and
-  `switchOrganization`; `@iamkit/node`'s `IdentityClient` has
-  `changePassword` and `switchOrganization`.
+  `sessions.revoke`, `sessions.revokeOthers`, `email.start`, `email.verify`,
+  `changePassword` and `switchOrganization`; `@iamkit/node`'s `IdentityClient`
+  has `startEmailChange`, `verifyEmailChange`, `changePassword` and
+  `switchOrganization`.
 
 - Go: `authclient.Client.ListSessions`, `RevokeSession`, `RevokeOtherSessions`,
-  `ChangePassword` and `SwitchOrganization` (`sdk/authclient`).
+  `StartEmailChange`, `VerifyEmailChange`, `ChangePassword` and
+  `SwitchOrganization` (`sdk/authclient`).
 - Any other language: call the three endpoints above; they are in the
   [OpenAPI document](../../reference/api/openapi.md) (`@iamkit/api` types).

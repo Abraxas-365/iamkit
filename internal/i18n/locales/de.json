@@ -57,6 +57,11 @@
   "email.mfa.body": "Gib diesen Code ein, um zu bestätigen, dass du es bist. Er läuft in {{expires_in}} Minuten ab.",
   "email.mfa.footer": "Wenn du nicht versucht hast, dich anzumelden, kennt womöglich jemand dein Passwort: Ändere es.",
 
+  "email.email_changed.subject": "Deine E-Mail-Adresse bei {{app_name}} wurde geändert",
+  "email.email_changed.heading": "Deine E-Mail-Adresse wurde geändert",
+  "email.email_changed.body": "Dein Konto verwendet jetzt {{new_email}}. Mit dieser Adresse kannst du dich nicht mehr anmelden.\n\nWann: {{occurred_at}}",
+  "email.email_changed.footer": "Wenn du das nicht warst, wende dich sofort an den Support von {{app_name}}.",
+
   "email.security_alert.subject": "Sicherheitshinweis zu deinem {{app_name}}-Konto",
   "email.security_alert.heading": "Ungewöhnliche Anmeldung bei deinem Konto",
   "email.security_alert.body": "Eine Anmeldung bei deinem Konto wurde markiert: {{reason}}.\n\nWann: {{occurred_at}}\nWo: {{country}} ({{ip}})\nGerät: {{user_agent}}\n\nWenn du das warst, kannst du diese E-Mail ignorieren.",

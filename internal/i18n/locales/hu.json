@@ -57,6 +57,11 @@
   "email.mfa.body": "Adja meg ezt a kódot annak megerősítéséhez, hogy Ön az. {{expires_in}} perc múlva lejár.",
   "email.mfa.footer": "Ha nem Ön próbált bejelentkezni, valaki ismerheti a jelszavát: változtassa meg.",
 
+  "email.email_changed.subject": "Megváltozott a(z) {{app_name}}-fiókod e-mail-címe",
+  "email.email_changed.heading": "Megváltozott az e-mail-címed",
+  "email.email_changed.body": "A fiókod mostantól ezt a címet használja: {{new_email}}. Ezzel a címmel már nem tudsz bejelentkezni.\n\nMikor: {{occurred_at}}",
+  "email.email_changed.footer": "Ha nem te voltál, azonnal fordulj a(z) {{app_name}} ügyfélszolgálatához.",
+
   "email.security_alert.subject": "Biztonsági riasztás a(z) {{app_name}}-fiókodhoz",
   "email.security_alert.heading": "Szokatlan bejelentkezés a fiókodba",
   "email.security_alert.body": "A fiókodba történt bejelentkezést megjelöltük: {{reason}}.\n\nMikor: {{occurred_at}}\nHol: {{country}} ({{ip}})\nEszköz: {{user_agent}}\n\nHa te voltál, nyugodtan figyelmen kívül hagyhatod ezt az e-mailt.",

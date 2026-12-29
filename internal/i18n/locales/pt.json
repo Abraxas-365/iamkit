@@ -57,6 +57,11 @@
   "email.mfa.body": "Introduza este código para confirmar que é você. Expira dentro de {{expires_in}} minutos.",
   "email.mfa.footer": "Se não tentou iniciar sessão, alguém pode saber a sua palavra-passe: altere-a.",
 
+  "email.email_changed.subject": "O seu e-mail de {{app_name}} foi alterado",
+  "email.email_changed.heading": "O seu e-mail foi alterado",
+  "email.email_changed.body": "A sua conta usa agora {{new_email}}. Já não pode iniciar sessão com este endereço.\n\nQuando: {{occurred_at}}",
+  "email.email_changed.footer": "Se não foi você, contacte de imediato o suporte de {{app_name}}.",
+
   "email.security_alert.subject": "Alerta de segurança na sua conta {{app_name}}",
   "email.security_alert.heading": "Início de sessão incomum na sua conta",
   "email.security_alert.body": "Foi sinalizado um início de sessão na sua conta: {{reason}}.\n\nQuando: {{occurred_at}}\nOnde: {{country}} ({{ip}})\nDispositivo: {{user_agent}}\n\nSe foi você, pode ignorar este e-mail.",

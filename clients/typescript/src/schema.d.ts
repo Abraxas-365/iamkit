@@ -3726,6 +3726,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/identity/v1/me/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** StartEmailChange is POST /identity/v1/me/email {"email"}: emails a code to the new address and answers 202 with the masked destination. */
+        post: operations["postIdentityMeEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity/v1/me/email/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** ConfirmEmailChange is POST /identity/v1/me/email/verify {"code"}: the address becomes the user's verified email. */
+        post: operations["postIdentityMeEmailVerify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/identity/v1/me/factors": {
         parameters: {
             query?: never;
@@ -9187,6 +9221,16 @@ export interface components {
             role_name: string;
             source: string;
         };
+        EmailChanged: {
+            email: string;
+            identities_unlinked: number;
+            sessions_revoked: number;
+        };
+        EmailCodeSent: {
+            destination: string;
+            /** Format: date-time */
+            expires_at: string;
+        };
         Enrollment: {
             /** @description UUID (empty when unset) */
             factor_id: string;
@@ -11051,6 +11095,7 @@ export interface components {
             updated_at?: string | null;
         };
         SignInPolicy: {
+            allow_email_change: boolean | null;
             allow_email_code: boolean;
             allow_passkey: boolean | null;
             allow_password: boolean;
@@ -11075,6 +11120,7 @@ export interface components {
             waitlist_signup_url: string | null;
         };
         SignInPolicyInput: {
+            allow_email_change?: boolean | null;
             allow_email_code?: boolean;
             allow_passkey?: boolean | null;
             allow_password?: boolean;
@@ -26398,6 +26444,108 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postIdentityMeEmail: {
+        parameters: {
+            query?: {
+                audience?: string;
+                environment_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    audience?: string;
+                    email?: string;
+                    environment_id?: string;
+                    locale?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailCodeSent"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    postIdentityMeEmailVerify: {
+        parameters: {
+            query?: {
+                audience?: string;
+                environment_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    audience?: string;
+                    code?: string;
+                    environment_id?: string;
+                    locale?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailChanged"];
+                };
             };
             /** @description Client error */
             "4XX": {

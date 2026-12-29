@@ -34,6 +34,7 @@ const PURPOSES = [
     purpose: 'invitation', label: t('Invitation'), fields: ['email', 'purpose', 'token', 'link', 'organization', 'inviter', 'expires_at'], validity: t('7 days, single use'),
     example: { email: 'ada@example.com', purpose: 'invitation', token: 'ik_inv_…', link: 'https://app.example.com/join?token=ik_inv_…', organization: 'Acme', inviter: 'owner@example.com', expires_at: '2026-10-04T12:00:00Z' },
   },
+  { purpose: 'email_changed', label: t('Email changed (to the old address)'), fields: ['email', 'purpose', 'new_email', 'occurred_at'], validity: t('No code'), example: { email: 'ada@example.com', purpose: 'email_changed', new_email: 'a•••@example.org', occurred_at: '2026-10-04T12:00:00Z' } },
   { purpose: 'test', label: t('Test (console)'), fields: ['email', 'purpose'], validity: t('No code'), example: { email: 'ops@example.com', purpose: 'test' } },
   { purpose: 'waitlist_joined', label: t('Waitlist: joined'), fields: ['email', 'purpose'], validity: t('No code'), example: { email: 'ada@example.com', purpose: 'waitlist_joined' } },
   {

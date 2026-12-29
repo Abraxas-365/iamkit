@@ -482,6 +482,10 @@ func (s *Server) App() *fiber.App {
 	auth.Delete("/me/sessions/:id", sessionsLimit, s.Tokens.RevokeSession)
 	// Self-service password change (fresh sign-in, current password).
 	auth.Post("/me/password", s.limit(limiter.Config{Max: 10, LimitReached: func(c *fiber.Ctx) error { return fiber.ErrTooManyRequests }}), s.Tokens.ChangePassword)
+	// Self-service email change (sign-in policy allow_email_change, fresh
+	// sign-in, a code to the new address).
+	auth.Post("/me/email", s.limit(limiter.Config{Max: 10, LimitReached: func(c *fiber.Ctx) error { return fiber.ErrTooManyRequests }}), s.Tokens.StartEmailChange)
+	auth.Post("/me/email/verify", s.limit(limiter.Config{Max: 10, LimitReached: func(c *fiber.Ctx) error { return fiber.ErrTooManyRequests }}), s.Tokens.ConfirmEmailChange)
 	if s.CaptchaPublic != nil {
 		s.CaptchaPublic.Register(auth, s.limit(limiter.Config{Max: 60, LimitReached: func(c *fiber.Ctx) error { return fiber.ErrTooManyRequests }}))
 	}

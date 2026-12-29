@@ -34,6 +34,9 @@ type Message struct {
 	Country    string     `json:"country,omitempty"`
 	UserAgent  string     `json:"user_agent,omitempty"`
 	OccurredAt *time.Time `json:"occurred_at,omitempty"`
+	// NewEmail is the masked new address of an email change (purpose
+	// email_changed, sent to the old address with OccurredAt).
+	NewEmail string `json:"new_email,omitempty"`
 
 	Environment identity.EnvironmentID `json:"-"`
 	Locale      string                 `json:"-"` // requested language; "" = environment default
@@ -211,7 +214,7 @@ type PreviewInput struct {
 const MaxAppName = 100
 
 // PreviewPurposes are the emails IAMKit renders.
-var PreviewPurposes = []string{PurposeLogin, PurposePasswordReset, PurposeEmailVerification, PurposeInvitation, PurposeMFA, PurposeSecurityAlert, PurposeWaitlistJoined, PurposeWaitlistApproved, PurposeWaitlistRejected, PurposeTest}
+var PreviewPurposes = []string{PurposeLogin, PurposePasswordReset, PurposeEmailVerification, PurposeInvitation, PurposeMFA, PurposeSecurityAlert, PurposeEmailChanged, PurposeWaitlistJoined, PurposeWaitlistApproved, PurposeWaitlistRejected, PurposeTest}
 
 // Validate checks the purpose and draft wording; an unknown locale falls
 // back like any other.

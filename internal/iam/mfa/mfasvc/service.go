@@ -376,7 +376,7 @@ func (s *Service) send(ctx context.Context, tx mfa.Transaction, environment iden
 		if accountErr != nil {
 			return authentication.CodeSent{}, accountErr
 		}
-		out.Destination = mfa.MaskEmail(account.Email)
+		out.Destination = identity.MaskEmail(account.Email)
 		err = s.sender.Email(ctx, environment, account.Email, purpose, code)
 	}
 	return out, err

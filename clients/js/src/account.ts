@@ -28,6 +28,8 @@ export type IssuedApiKey = Schema<"Issued">;
 /** What the user may create (`enabled`, `max_ttl_days`, resources and their permissions). */
 export type ApiKeyOptions = Schema<"Options">;
 export type NewApiKey = Schema<"NewAPIKeyInput">;
+/** The answer of `email.verify`: the new address, how many other sessions ended and social accounts were unlinked. */
+export type EmailChanged = Schema<"EmailChanged">;
 /** Where a code was sent (masked) and when it expires. */
 export type CodeSent = Schema<"CodeSent">;
 /** The pending authenticator of `mfa.totp.start`. */
@@ -237,6 +239,26 @@ export class Account {
     start: (phone: string): Promise<{ destination: string; expires_at: string }> => this.call("POST", "/identity/v1/me/phone", { scopeInBody: true, body: { phone } }),
     verify: async (phone: string, code: string): Promise<void> => void (await this.call("POST", "/identity/v1/me/phone/verify", { scopeInBody: true, body: { phone, code } })),
     remove: async (): Promise<void> => void (await this.call("DELETE", "/identity/v1/me/phone")),
+  };
+
+  /**
+   * Changing the user's email. Needs the environment's sign-in policy
+   * `allow_email_change` (`EMAIL_CHANGE_DISABLED` otherwise) and a recent
+   * sign-in. An email a directory or an organization's single sign-on
+   * manages answers `EMAIL_MANAGED`; a user who only signs in with social
+   * accounts, `SIGN_IN_METHOD_REQUIRED`.
+   */
+  readonly email = {
+    /** Emails an 8-digit code to the new address; the email changes once `verify` gets the code. */
+    start: (email: string, options: { locale?: string } = {}): Promise<{ destination: string; expires_at: string }> =>
+      this.call("POST", "/identity/v1/me/email", { scopeInBody: true, body: { email, locale: options.locale } }),
+    /**
+     * Changes the email. The current session stays and the others end, social
+     * accounts are unlinked and the old address gets a notice. An address
+     * another account has answers `EMAIL_TAKEN`.
+     */
+    verify: (code: string, options: { locale?: string } = {}): Promise<EmailChanged> =>
+      this.call("POST", "/identity/v1/me/email/verify", { scopeInBody: true, body: { code, locale: options.locale } }),
   };
 
   // ── Password ──

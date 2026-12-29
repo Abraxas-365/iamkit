@@ -57,6 +57,11 @@
   "email.mfa.body": "Introduceți acest cod pentru a confirma că sunteți dvs. Expiră în {{expires_in}} minute.",
   "email.mfa.footer": "Dacă nu ați încercat să vă conectați, este posibil ca altcineva să vă cunoască parola: schimbați-o.",
 
+  "email.email_changed.subject": "Adresa ta de e-mail {{app_name}} a fost schimbată",
+  "email.email_changed.heading": "Adresa ta de e-mail a fost schimbată",
+  "email.email_changed.body": "Contul tău folosește acum {{new_email}}. Nu te mai poți conecta cu această adresă.\n\nCând: {{occurred_at}}",
+  "email.email_changed.footer": "Dacă nu ai fost tu, contactează imediat asistența {{app_name}}.",
+
   "email.security_alert.subject": "Alertă de securitate pentru contul tău {{app_name}}",
   "email.security_alert.heading": "Autentificare neobișnuită în contul tău",
   "email.security_alert.body": "O autentificare în contul tău a fost semnalată: {{reason}}.\n\nCând: {{occurred_at}}\nUnde: {{country}} ({{ip}})\nDispozitiv: {{user_agent}}\n\nDacă ai fost tu, poți ignora acest e-mail.",

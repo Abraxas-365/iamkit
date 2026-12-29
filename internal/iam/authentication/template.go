@@ -25,6 +25,9 @@ const (
 	// PurposeSecurityAlert tells a user their sign-in looked unusual (risk
 	// detections with action notify). It carries no code or link.
 	PurposeSecurityAlert = "security_alert"
+	// PurposeEmailChanged tells the previous address that the user changed
+	// their email. It carries no code or link.
+	PurposeEmailChanged = "email_changed"
 	// The sign-up waitlist: joined confirms the request (no code, no link),
 	// approved carries the sign-up link (or the token when no sign-up page
 	// is known) and its expiry, rejected is sent only when the operator
@@ -145,6 +148,7 @@ const (
 	PlaceholderCountry      = "country"      // security alert: where (country code)
 	PlaceholderIP           = "ip"           // security alert: client address
 	PlaceholderUserAgent    = "user_agent"   // security alert: client software
+	PlaceholderNewEmail     = "new_email"    // email change: the new address, masked
 )
 
 var placeholders = map[string][]string{
@@ -154,6 +158,7 @@ var placeholders = map[string][]string{
 	PurposeMFA:               {PlaceholderAppName, PlaceholderEmail, PlaceholderCode, PlaceholderExpiresIn},
 	PurposeInvitation:        {PlaceholderAppName, PlaceholderEmail, PlaceholderOrganization, PlaceholderInviter, PlaceholderExpiresAt},
 	PurposeSecurityAlert:     {PlaceholderAppName, PlaceholderEmail, PlaceholderReason, PlaceholderOccurredAt, PlaceholderCountry, PlaceholderIP, PlaceholderUserAgent},
+	PurposeEmailChanged:      {PlaceholderAppName, PlaceholderEmail, PlaceholderNewEmail, PlaceholderOccurredAt},
 	PurposeTest:              {PlaceholderAppName, PlaceholderEmail},
 	PurposeWaitlistJoined:    {PlaceholderAppName, PlaceholderEmail},
 	PurposeWaitlistApproved:  {PlaceholderAppName, PlaceholderEmail, PlaceholderExpiresAt},

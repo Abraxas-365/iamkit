@@ -1,0 +1,10 @@
+Subject: Your Acme email was changed
+
+Your email was changed
+
+Your account now uses a•••@example.org. You can no longer sign in with this address.
+
+When: October 4, 2026 12:00 UTC
+
+--
+If it wasn't you, contact Acme support right away.

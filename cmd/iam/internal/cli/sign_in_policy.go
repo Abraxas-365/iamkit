@@ -41,7 +41,7 @@ func signInPolicyGetCmd() *cobra.Command {
 }
 
 func signInPolicySetCmd() *cobra.Command {
-	var password, emailCode, social, passkey, reset, mfa, mfaFederated, signup, terms, waitlist bool
+	var password, emailCode, social, passkey, reset, emailChange, mfa, mfaFederated, signup, terms, waitlist bool
 	var signupOrganization, signupGroup, waitlistSignupURL string
 	var factors, waitlistDomains []string
 	var sessionIdle, sessionMax time.Duration
@@ -73,6 +73,9 @@ approval email links to (empty: the hosted page).
 --allow-passkey (default on) lets users sign in with a passkey alone (no
 password, no second factor: the passkey verified them); it needs "webauthn"
 among --allowed-factors.
+
+--allow-email-change (default off) lets users change their own email, after a
+recent sign-in and a code sent to the new address.
 
 --allowed-factors lists the second factors users may enroll and sign in
 with (default totp,webauthn): authenticator apps and security keys. "email" sends codes through the email
@@ -108,7 +111,7 @@ sign-ins; a shorter one also ends open sessions, at their next refresh.`,
 			for flag, value := range map[string]bool{
 				"allow-password": password, "allow-email-code": emailCode, "allow-social": social, "allow-passkey": passkey,
 				"allow-password-reset": reset, "mfa-required": mfa, "mfa-for-federated": mfaFederated, "allow-signup": signup,
-				"require-terms": terms, "waitlist": waitlist,
+				"require-terms": terms, "waitlist": waitlist, "allow-email-change": emailChange,
 			} {
 				if f.Changed(flag) {
 					body[jsonName(flag)] = value
@@ -149,6 +152,7 @@ sign-ins; a shorter one also ends open sessions, at their next refresh.`,
 	f.BoolVar(&social, "allow-social", true, "Allow environment (social) connections")
 	f.BoolVar(&passkey, "allow-passkey", true, "Allow passkey sign-in (needs webauthn among --allowed-factors)")
 	f.BoolVar(&reset, "allow-password-reset", true, "Offer password reset")
+	f.BoolVar(&emailChange, "allow-email-change", false, "Let users change their own email")
 	f.BoolVar(&mfa, "mfa-required", false, "Require a second factor in every organization")
 	f.BoolVar(&mfaFederated, "mfa-for-federated", false, "Also require it after SSO/social sign-in")
 	f.BoolVar(&signup, "allow-signup", false, "Let people create their own account")

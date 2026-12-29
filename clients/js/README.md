@@ -114,6 +114,7 @@ const tokens = await account.switchOrganization(refreshToken, otherOrganizationI
 | `missingProperties()` | `GET /identity/v1/me/profile` → `missing`: required properties the user still has to fill in |
 | `profileCompletion()` | Both in one request: `{properties, missing}` |
 | `phone.start(phone)` / `phone.verify(phone, code)` / `phone.remove()` | `/identity/v1/me/phone[/verify]` |
+| `email.start(email, {locale?})` / `email.verify(code, {locale?})` | `/identity/v1/me/email[/verify]` (the sign-in policy's `allow_email_change`) → `{email, sessions_revoked, identities_unlinked}` |
 | `changePassword(current, next)` | `POST /identity/v1/me/password` → `{sessions_revoked}` |
 | `sessions.list({limit?, offset?})` / `sessions.revoke(id)` / `sessions.revokeOthers()` | `/identity/v1/me/sessions[/:id\|/revoke-others]` |
 | `apiKeys.list(filter?)` / `options()` / `create(key)` / `revoke(id)` | `/identity/v1/me/api-keys[/options\|/:key]` (`create` returns `value` once) |

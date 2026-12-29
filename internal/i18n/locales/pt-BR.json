@@ -57,6 +57,11 @@
   "email.mfa.body": "Digite este código para confirmar que é você. Ele expira em {{expires_in}} minutos.",
   "email.mfa.footer": "Se você não tentou entrar, alguém pode saber sua senha: altere-a.",
 
+  "email.email_changed.subject": "Seu e-mail do {{app_name}} foi alterado",
+  "email.email_changed.heading": "Seu e-mail foi alterado",
+  "email.email_changed.body": "Sua conta agora usa {{new_email}}. Você não pode mais entrar com este endereço.\n\nQuando: {{occurred_at}}",
+  "email.email_changed.footer": "Se não foi você, entre em contato imediatamente com o suporte do {{app_name}}.",
+
   "email.security_alert.subject": "Alerta de segurança na sua conta {{app_name}}",
   "email.security_alert.heading": "Login incomum na sua conta",
   "email.security_alert.body": "Um login na sua conta foi sinalizado: {{reason}}.\n\nQuando: {{occurred_at}}\nOnde: {{country}} ({{ip}})\nDispositivo: {{user_agent}}\n\nSe foi você, pode ignorar este e-mail.",

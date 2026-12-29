@@ -115,6 +115,35 @@ describe("UserProfile", () => {
     expect(await screen.findByText("Phone verified.")).toBeTruthy();
   });
 
+  it("changes the email only when `changeEmail` is set", async () => {
+    let email = "ada@example.com";
+    const f = setup({
+      ...routes(),
+      "GET /identity/v1/me": () => json(200, { ...profile, email }),
+      "POST /identity/v1/me/email": () => json(202, { destination: "n•••@example.org", expires_at: "2030-01-01T00:00:00Z" }),
+      "POST /identity/v1/me/email/verify": () => {
+        email = "new@example.org";
+        return json(200, { email, sessions_revoked: 1, identities_unlinked: 0 });
+      },
+    });
+    const { rerender } = render(<UserProfile account={f.account} />);
+    await screen.findByLabelText("Name");
+    expect(screen.queryByLabelText("New email")).toBeNull();
+    rerender(<UserProfile account={f.account} changeEmail />);
+    fireEvent.change(await screen.findByLabelText("New email"), { target: { value: "new@example.org" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Send code to new email" }));
+    });
+    expect(await screen.findByText("We sent a code to n•••@example.org.")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Code"), { target: { value: "12345678" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Change email" }));
+    });
+    expect(f.calls.find((c) => c.route === "POST /identity/v1/me/email/verify")?.body).toMatchObject({ code: "12345678" });
+    expect(await screen.findByText("Email changed.")).toBeTruthy();
+    await waitFor(() => expect((screen.getByLabelText("Email", { selector: "input" }) as HTMLInputElement).value).toBe("new@example.org"));
+  });
+
   it("calls onReauthenticate when the phone change needs a recent sign-in", async () => {
     const onReauthenticate = vi.fn();
     const f = setup({ ...routes(), "POST /identity/v1/me/phone": () => reauth() });

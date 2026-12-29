@@ -56,6 +56,11 @@
   "email.mfa.body": "Ingresa este código para confirmar que eres tú. Vence en {{expires_in}} minutos.",
   "email.mfa.footer": "Si no intentaste iniciar sesión, alguien podría conocer tu contraseña: cámbiala.",
 
+  "email.email_changed.subject": "Se cambió tu correo de {{app_name}}",
+  "email.email_changed.heading": "Se cambió tu correo",
+  "email.email_changed.body": "Tu cuenta ahora usa {{new_email}}. Ya no puedes iniciar sesión con esta dirección.\n\nCuándo: {{occurred_at}}",
+  "email.email_changed.footer": "Si no fuiste tú, contacta de inmediato al soporte de {{app_name}}.",
+
   "email.security_alert.subject": "Alerta de seguridad en tu cuenta de {{app_name}}",
   "email.security_alert.heading": "Inicio de sesión inusual en tu cuenta",
   "email.security_alert.body": "Se marcó un inicio de sesión en tu cuenta: {{reason}}.\n\nCuándo: {{occurred_at}}\nDónde: {{country}} ({{ip}})\nDispositivo: {{user_agent}}\n\nSi fuiste tú, puedes ignorar este correo.",

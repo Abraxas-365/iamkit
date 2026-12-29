@@ -25,6 +25,10 @@ type SignInPolicy struct {
 	AllowPasskey *bool `json:"allow_passkey" db:"allow_passkey"`
 	// AllowPasswordReset offers "forgot password" (needs AllowPassword).
 	AllowPasswordReset bool `json:"allow_password_reset" db:"allow_password_reset"`
+	// AllowEmailChange lets users change their own email (POST
+	// /identity/v1/me/email); off by default. Omitted on update, the stored
+	// value is kept.
+	AllowEmailChange *bool `json:"allow_email_change" db:"allow_email_change"`
 	// MFARequired and MFAForFederated apply to every organization, on top
 	// of the organization's own mfa_required / mfa_for_federated.
 	MFARequired     bool `json:"mfa_required" db:"mfa_required"`
@@ -70,10 +74,10 @@ type SignInPolicy struct {
 
 // DefaultSignInPolicy allows every method and requires no second factor.
 func DefaultSignInPolicy() SignInPolicy {
-	passkey, waitlist, url := true, false, ""
+	passkey, waitlist, emailChange, url := true, false, false, ""
 	idle, lifetime := seconds(config.SessionTTL), seconds(config.SessionTTL)
 	return SignInPolicy{AllowPassword: true, AllowEmailCode: true, AllowSocial: true, AllowPasskey: &passkey, AllowPasswordReset: true, AllowedFactors: DefaultFactors(),
-		Waitlist: &waitlist, WaitlistAutoApproveDomains: []string{}, WaitlistSignupURL: &url,
+		AllowEmailChange: &emailChange, Waitlist: &waitlist, WaitlistAutoApproveDomains: []string{}, WaitlistSignupURL: &url,
 		SessionIdleTTLSeconds: &idle, SessionMaxTTLSeconds: &lifetime}
 }
 

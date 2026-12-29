@@ -7,6 +7,7 @@ import {
   type ApiKey,
   type Boundary,
   type ConnectedApp,
+  type EmailChanged,
   type Factor,
   type FactorSummary,
   type IssuedApiKey,
@@ -175,11 +176,17 @@ export interface UseAccount extends Loadable {
     verify: (phone: string, code: string) => Promise<boolean>;
     remove: () => Promise<boolean>;
   };
+  email: {
+    /** Emails a code to the new address; answers the masked destination. */
+    start: (email: string) => Promise<string | undefined>;
+    /** Changes the email; answers how many other sessions ended and social accounts were unlinked. */
+    verify: (code: string) => Promise<EmailChanged | undefined>;
+  };
   /** Changes the password; answers how many other sessions ended. */
   changePassword: (current: string, next: string) => Promise<PasswordChanged | undefined>;
 }
 
-/** The signed-in user's profile, phone and password. */
+/** The signed-in user's profile, phone, email and password. */
 export function useAccount(): UseAccount {
   const loader = useLoader(async (a) => {
     const [profile, own] = await Promise.all([a.me(), a.profileCompletion().catch(() => ({ properties: {} as Record<string, unknown>, missing: [] as string[] }))]);
@@ -210,6 +217,14 @@ export function useAccount(): UseAccount {
       start: async (phone) => (await done((a) => a.phone.start(phone)))?.destination,
       verify: (phone, code) => mutate((a) => a.phone.verify(phone, code)),
       remove: () => mutate((a) => a.phone.remove()),
+    },
+    email: {
+      start: async (email) => (await done((a) => a.email.start(email)))?.destination,
+      verify: async (code) => {
+        const changed = await done((a) => a.email.verify(code));
+        if (changed) loader.refresh();
+        return changed;
+      },
     },
     changePassword: (current, next) => done((a) => a.changePassword(current, next)),
   };

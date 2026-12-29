@@ -82,6 +82,15 @@ describe("createAccount", () => {
     expect(calls[2]).toMatchObject({ method: "DELETE", path: "/identity/v1/me/phone", query: scope, body: undefined });
   });
 
+  it("changes the email", async () => {
+    const changed = { email: "new@example.org", sessions_revoked: 1, identities_unlinked: 0 };
+    const { account, calls } = setup((call) => (call.path.endsWith("/verify") ? { body: changed } : { status: 202, body: { destination: "n•••@example.org", expires_at: "x" } }));
+    expect((await account.email.start("new@example.org", { locale: "es" })).destination).toBe("n•••@example.org");
+    expect(await account.email.verify("12345678")).toEqual(changed);
+    expect(calls[0]).toMatchObject({ method: "POST", path: "/identity/v1/me/email", body: { ...scope, email: "new@example.org", locale: "es" } });
+    expect(calls[1]).toMatchObject({ method: "POST", path: "/identity/v1/me/email/verify", body: { ...scope, code: "12345678" } });
+  });
+
   it("changes the password and surfaces the error codes", async () => {
     const { account, calls } = setup((call) => {
       switch (call.body?.current_password) {

@@ -227,7 +227,7 @@ Available languages: the 23 of the [hosted pages](../applications/hosted-login.m
 `GET /delivery/preview?purpose=invitation&locale=es` returns
 `{"subject","html","text"}`: a sample email with the saved branding and wording
 and made-up values; nothing is sent. Purposes: `login`, `password_reset`,
-`email_verification`, `invitation`, `test`. The preview is the same for a
+`email_verification`, `email_changed`, `invitation`, `test`. The preview is the same for a
 webhook environment, which writes its own emails.
 
 ## Customizing email wording

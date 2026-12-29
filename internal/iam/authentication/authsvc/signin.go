@@ -63,7 +63,7 @@ func (p *SignInPolicies) SetSignInPolicy(ctx context.Context, m authentication.M
 	// stored page whose origin was later dropped must not block unrelated
 	// edits (approval emails re-check it and leave the link out).
 	checkURL := input.WaitlistSignupURL != nil && *input.WaitlistSignupURL != ""
-	if checkURL || input.AllowedFactors == nil || input.AllowPasskey == nil || input.RequireTerms == nil ||
+	if checkURL || input.AllowedFactors == nil || input.AllowPasskey == nil || input.RequireTerms == nil || input.AllowEmailChange == nil ||
 		input.Waitlist == nil || input.WaitlistAutoApproveDomains == nil || input.WaitlistSignupURL == nil ||
 		input.SessionIdleTTLSeconds == nil || input.SessionMaxTTLSeconds == nil {
 		current, err := p.SignInPolicy(ctx, m.Environment)
@@ -80,6 +80,10 @@ func (p *SignInPolicies) SetSignInPolicy(ctx context.Context, m authentication.M
 		if input.RequireTerms == nil {
 			terms := current.TermsRequired()
 			input.RequireTerms = &terms
+		}
+		if input.AllowEmailChange == nil {
+			change := current.EmailChangeOn()
+			input.AllowEmailChange = &change
 		}
 		// Omitting the waitlist keeps it: a client unaware of the field
 		// must never turn the gate off.
