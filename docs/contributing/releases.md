@@ -6,10 +6,9 @@ dispatch. The [release workflow](../../.github/workflows/release.yml) packages
 and pushes the Helm chart only for v-prefixed tags. A configured image or chart
 reference is not proof that a public package exists.
 
-Before publication, obtain ownership/distribution authorization and review
-[provenance](../../README.md#provenance--license), dependency licenses, secrets and
-vulnerabilities. Publishing or changing package visibility is a shared-system
-operation requiring explicit approval.
+Before publication, review the [license](../../README.md#license), dependency
+licenses, secrets and vulnerabilities. Publishing or changing package visibility
+is a shared-system operation requiring explicit approval.
 
 For an approved release:
 

@@ -23,8 +23,8 @@ own the product experience.
 > [!NOTE]
 > **Integration responsibilities:** you decide who may join (self-service sign-up
 > is off by default) and which access new users get. The deployment supplies
-> TLS, backups and secret storage. See
-> [publication requirements](#provenance--license).
+> TLS, backups and secret storage. See the
+> [launch checklist](docs/operations/launch-checklist.md).
 
 ## How it fits into your application
 
@@ -465,8 +465,8 @@ For maintainers:
 
 Before triggering publication:
 
-1. Resolve [ownership/license permission](#provenance--license), audit source and
-   image contents for secrets, and review dependency licenses/vulnerabilities.
+1. Audit source and image contents for secrets, and review dependency
+   licenses/vulnerabilities.
 2. Verify the workflow builds both requested architectures and that the image
    boots against a fresh PostgreSQL database.
 3. Publish an approved release, then set/check the GHCR package's public visibility.
@@ -505,6 +505,6 @@ not use development data. Current references: [Go SDK](sdk/README.md),
 [management console](frontend/README.md), [CLI](docs/reference/cli.md),
 [custom sign-in example](examples/nextjs-login), [configuration example](.env.example).
 
-## Provenance / license
+## License
 
 No license has been published for IAMKit yet.

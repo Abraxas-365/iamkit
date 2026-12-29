@@ -21,7 +21,7 @@ test('rewrites document links while preserving anchors and external URLs', () =>
   assert.equal(resolveLink('../concepts/authorization.md?view=full#permissions', overview), '/docs/concepts/authorization/?view=full#permissions')
   assert.equal(resolveLink('#choose-your-integration', overview), '#choose-your-integration')
   assert.equal(resolveLink('https://example.com/a.md', overview), 'https://example.com/a.md')
-  assert.equal(resolveLink('../../README.md#provenance--license', overview), `${repository}/blob/main/README.md#provenance--license`)
+  assert.equal(resolveLink('../../README.md#license', overview), `${repository}/blob/main/README.md#license`)
   assert.equal(resolveLink('../examples/', overview), `${repository}/tree/main/docs/examples`)
 })
 test('project-site links include the base without changing fragments or GitHub targets', () => {
