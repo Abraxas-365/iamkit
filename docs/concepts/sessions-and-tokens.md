@@ -7,10 +7,15 @@ local user, including when the provider differs.
 
 Access tokens last 15 minutes. Refresh rotates the opaque token within the
 session's window: 24 hours, unless the environment sets
-[its own](../guides/sign-in/sessions.md#how-long-a-session-lasts). Persist the replacement atomically; serialize refresh
-requests across tabs/workers. Reusing an old refresh token is replay, not a safe
-retry: it can revoke the family. After an ambiguous network failure, do not race
-multiple retries with the old token; require sign-in if necessary.
+[its own](../guides/sign-in/sessions.md#how-long-a-session-lasts). Persist the
+replacement atomically.
+
+A refresh token presented again within 30 seconds of its use (two tabs at once,
+a retry after a lost answer) gets a new access token and the session's current
+refresh token, so the client ends up in step. Presented later it is a replay:
+the session ends, with the newest token too, and the user signs in again. The
+same holds for `/identity/v1/refresh` and for `/oauth/token`. Still serialize
+refresh requests where you can, and do not keep retrying with an old token.
 
 Logout/revocation invalidates the stored session. Online introspection observes
 current state; offline signature verification does not learn about logout,

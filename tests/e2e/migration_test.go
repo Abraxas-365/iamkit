@@ -86,9 +86,13 @@ func migrationJourney(t *testing.T, call func(string, string, string, any, int) 
 	if rotated["refresh_token"] == pair["refresh_token"] {
 		t.Fatal("refresh token did not rotate")
 	}
-	call("POST", "/identity/v1/refresh", "", refresh, 401)
-	if call("POST", "/identity/v1/introspect", rotated["access_token"].(string), check, 200)["active"] != false {
-		t.Fatal("refresh replay did not revoke family")
+	// A repeated request (a lost answer) gets the current token; the replay
+	// after the grace is TestRefreshGrace.
+	if again := call("POST", "/identity/v1/refresh", "", refresh, 200); again["refresh_token"] != rotated["refresh_token"] {
+		t.Fatal("repeated refresh did not get the current token")
+	}
+	if call("POST", "/identity/v1/introspect", rotated["access_token"].(string), check, 200)["active"] != true {
+		t.Fatal("repeated refresh ended the session")
 	}
 	pair = call("POST", "/identity/v1/login", "", login, 200)
 	call("DELETE", base+"/role-assignments/"+role+"/"+org+"/"+member, owner, nil, 204)

@@ -500,6 +500,11 @@ type Secrets interface {
 	Generate(prefix string) (string, []byte, error)
 	Hash(raw string) []byte
 	Code() (string, error)
+	// Salt is the random part of Successor.
+	Salt() ([]byte, error)
+	// Successor derives the credential that replaces raw, and its hash: the
+	// same raw and salt give the same one, and neither is enough alone.
+	Successor(prefix, raw string, salt []byte) (string, []byte)
 }
 
 type TokenIssuer interface {
@@ -624,9 +629,16 @@ type Transaction interface {
 	// kept across refreshes.
 	CreateSession(ctx context.Context, boundary Context, user identity.UserID, session identity.SessionID, authenticated, expires time.Time, amr []string) error
 	SaveRefresh(ctx context.Context, hash []byte, user identity.UserID, session identity.SessionID, expires time.Time) error
+	// Refresh reads a refresh token and its session, and locks both rows.
 	Refresh(ctx context.Context, boundary Context, hash []byte) (Session, error)
+	// SpentRefresh reads whether another live token of a session Refresh
+	// locked was used, and its salt. It takes no lock: the session's
+	// serializes rotations, and a request that presents this token locks its
+	// row before the session's.
+	SpentRefresh(ctx context.Context, session identity.SessionID, hash []byte) (used bool, salt []byte, err error)
 	RevokeSession(ctx context.Context, session identity.SessionID) error
-	UseRefresh(ctx context.Context, hash []byte) error
+	// UseRefresh spends the token; salt derives the one that replaces it.
+	UseRefresh(ctx context.Context, hash, salt []byte) error
 	// EligibleChallengeUser finds the user a challenge may be sent to by
 	// normalized email or username, and their email; zero when none.
 	EligibleChallengeUser(ctx context.Context, environment identity.EnvironmentID, login, purpose string) (identity.UserID, string, error)

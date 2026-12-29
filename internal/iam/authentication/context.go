@@ -36,6 +36,10 @@ type Session struct {
 	User    identity.UserID
 	Expires time.Time
 	Used    bool
+	// UsedRecently: Used less than config.RefreshGrace ago.
+	UsedRecently bool
+	// Salt derives the token that replaced this one (Secrets.Successor).
+	Salt    []byte
 	Revoked bool
 	AMR     []string
 	// Authenticated is when the session signed in.

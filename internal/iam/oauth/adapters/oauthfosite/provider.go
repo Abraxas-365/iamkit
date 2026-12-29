@@ -82,11 +82,12 @@ func NewProvider(store *Store, issuer string, secret []byte, keys signing.Keyrin
 	if len(secret) < 32 || keys == nil {
 		return nil, errx.Internal("OIDC signing configuration is invalid")
 	}
+	store.secret = secret
 	cfg := &fosite.Config{GlobalSecret: secret, AuthorizeCodeLifespan: config.OAuthAuthorizeCodeLifespan, AccessTokenLifespan: config.OAuthAccessTokenLifespan, RefreshTokenLifespan: config.OAuthRefreshTokenLifespan, RefreshTokenScopes: []string{"offline_access"}, IDTokenLifespan: config.OAuthIDTokenLifespan, IDTokenIssuer: issuer, AccessTokenIssuer: issuer, EnforcePKCE: true, EnablePKCEPlainChallengeMethod: false, SendDebugMessagesToClients: false, TokenURL: issuer + "/oauth/token", JWKSFetcherStrategy: fetcher, ScopeStrategy: scopeStrategy, JWTScopeClaimKey: jwt.JWTScopeFieldBoth}
 	signer := Signer{Keys: keys, Environment: store.Environment}
 	hmac := compose.NewOAuth2HMACStrategy(cfg)
 	strategy := &compose.CommonStrategy{
-		CoreStrategy:               &formatStrategy{jwt: &oauth2.DefaultJWTStrategy{Signer: signer, HMACSHAStrategy: hmac, Config: cfg}, HMACSHAStrategy: hmac, opaque: opaque},
+		CoreStrategy:               &formatStrategy{jwt: &oauth2.DefaultJWTStrategy{Signer: signer, HMACSHAStrategy: hmac, Config: cfg}, HMACSHAStrategy: hmac, secret: secret, opaque: opaque},
 		OpenIDConnectTokenStrategy: &openid.DefaultStrategy{Signer: signer, Config: cfg},
 		Signer:                     signer,
 	}
@@ -105,6 +106,8 @@ type formatStrategy struct {
 	*oauth2.HMACSHAStrategy
 	jwt    *oauth2.DefaultJWTStrategy
 	opaque bool
+	// secret derives rotated refresh tokens (successor).
+	secret []byte
 }
 
 func isJWT(token string) bool { return strings.Count(token, ".") == 2 }

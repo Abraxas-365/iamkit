@@ -161,7 +161,7 @@ normal sign-in to the target would require:
 |---|---|
 | 403 `FORBIDDEN` | The user is not a member of the target, or it has no access to this application |
 | 403 `REAUTHENTICATION_REQUIRED` with `details` `{"organization_id", "reason"}` | The target needs more than the session proves: `sso` (the organization enforces single sign-on), `mfa` (a second factor the session lacks) or `method` (the sign-in method is not allowed there). Start a new authorization with that organization (`organization_id` hint) |
-| 401 | The refresh token is unknown, spent or expired |
+| 401 | The refresh token is unknown, expired, or was used [more than 30 seconds ago](../../concepts/sessions-and-tokens.md) |
 | 403 | Impersonated and OAuth-client sessions cannot switch |
 
 ## SDKs

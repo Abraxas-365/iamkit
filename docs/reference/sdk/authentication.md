@@ -114,8 +114,9 @@ render login/consent or replace state/nonce validation. OAuth errors have a sepa
 actual audience value; use `url.Values` in direct HTTP integrations.
 
 The SDK does not provide a safe automatic retry policy for rotating credentials.
-A timeout after a successful server rotation can make the predecessor unsafe to
-reuse. Require reauthentication when the state cannot be reconciled safely.
+After a timeout, one retry within 30 seconds gets
+[the session's current refresh token](../../concepts/sessions-and-tokens.md). Later, the
+old token ends the session: require reauthentication instead.
 
 ## Validating API keys
 

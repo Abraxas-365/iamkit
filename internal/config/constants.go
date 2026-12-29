@@ -32,9 +32,10 @@ const (
 	SessionMinTTL         = 1 * time.Hour  // Shortest idle window a sign-in policy may set
 	SessionIdleCeiling    = 30 * 24 * time.Hour
 	SessionMaxCeiling     = 90 * 24 * time.Hour
-	OperatorSessionTTL    = 1 * time.Hour  // Operator (management) session
-	APIKeyTTL             = 24 * time.Hour // Bootstrap / recovery API key expiry
-	SessionCookieMaxAge   = 3600           // seconds — matches OperatorSessionTTL
+	RefreshGrace          = 30 * time.Second // A spent refresh token presented again this soon gets the session's current one; later it ends the session
+	OperatorSessionTTL    = 1 * time.Hour    // Operator (management) session
+	APIKeyTTL             = 24 * time.Hour   // Bootstrap / recovery API key expiry
+	SessionCookieMaxAge   = 3600             // seconds — matches OperatorSessionTTL
 	InvitationTTL         = 7 * 24 * time.Hour
 	// ChallengeTTL is how long an emailed one-time code (sign-in, password
 	// reset, email verification) stays valid; emails state it.

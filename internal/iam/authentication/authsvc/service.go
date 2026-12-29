@@ -546,7 +546,7 @@ func (s *Service) preSignIn(ctx context.Context, tx authentication.Transaction, 
 }
 
 func (s *Service) saveRefresh(ctx context.Context, tx authentication.Transaction, user identity.UserID, session identity.SessionID, expires time.Time) (string, error) {
-	raw, hash, err := s.secrets.Generate("ik_refresh_")
+	raw, hash, err := s.secrets.Generate(refreshPrefix)
 	if err != nil {
 		return "", err
 	}
@@ -556,9 +556,74 @@ func (s *Service) saveRefresh(ctx context.Context, tx authentication.Transaction
 	return raw, nil
 }
 
+const refreshPrefix = "ik_refresh_"
+
+// rotateRefresh spends token and saves the one that replaces it, derived
+// from it so that a repeated request can be answered with it again.
+func (s *Service) rotateRefresh(ctx context.Context, tx authentication.Transaction, token string, row authentication.Session, expires time.Time) (string, error) {
+	salt, err := s.secrets.Salt()
+	if err != nil {
+		return "", err
+	}
+	next, hash := s.secrets.Successor(refreshPrefix, token, salt)
+	if err = tx.UseRefresh(ctx, s.secrets.Hash(token), salt); err != nil {
+		return "", err
+	}
+	return next, tx.SaveRefresh(ctx, hash, row.User, row.ID, expires)
+}
+
+// presentedRefresh reads the live session of a refresh token. A token spent
+// less than config.RefreshGrace ago (another tab, a retry after a lost
+// answer) comes with current, the session's unspent token; one spent
+// earlier is a replay and ends the session.
+func (s *Service) presentedRefresh(ctx context.Context, tx authentication.Transaction, boundary authentication.Context, token string) (row authentication.Session, current string, err error) {
+	row, err = tx.Refresh(ctx, boundary, s.secrets.Hash(token))
+	if err != nil {
+		return row, "", err
+	}
+	if row.Revoked || !row.Expires.After(time.Now()) {
+		return row, "", errx.Unauthorized("invalid refresh token")
+	}
+	if !row.Used {
+		return row, "", nil
+	}
+	if row.UsedRecently {
+		if current, err = s.currentRefresh(ctx, tx, token, row); current != "" || err != nil {
+			return row, current, err
+		}
+	}
+	if err = tx.RevokeSession(ctx, row.ID); err != nil {
+		return row, "", err
+	}
+	if err = tx.Commit(); err != nil {
+		return row, "", err
+	}
+	return row, "", errx.Unauthorized("refresh token replay revoked session")
+}
+
+// currentRefresh follows the tokens that replaced a spent one (row's) to
+// the one not spent yet; empty when there is none.
+func (s *Service) currentRefresh(ctx context.Context, tx authentication.Transaction, token string, row authentication.Session) (string, error) {
+	for used, salt := true, row.Salt; used; {
+		if len(salt) == 0 {
+			return "", nil
+		}
+		var hash []byte
+		var err error
+		token, hash = s.secrets.Successor(refreshPrefix, token, salt)
+		if used, salt, err = tx.SpentRefresh(ctx, row.ID, hash); err != nil {
+			if unauthorizedErr(err) {
+				return "", nil
+			}
+			return "", err
+		}
+	}
+	return token, nil
+}
+
 func (s *Service) Refresh(ctx context.Context, boundary authentication.Context, token string) (authentication.Issued, error) {
 	out := authentication.Issued{Context: boundary}
-	if boundary.Validate() != nil || !strings.HasPrefix(token, "ik_refresh_") {
+	if boundary.Validate() != nil || !strings.HasPrefix(token, refreshPrefix) {
 		return out, errx.Unauthorized("invalid refresh token")
 	}
 	policy, err := s.signInPolicy(ctx, boundary.EnvironmentID)
@@ -570,21 +635,9 @@ func (s *Service) Refresh(ctx context.Context, boundary authentication.Context, 
 		return out, err
 	}
 	defer tx.Rollback()
-	row, err := tx.Refresh(ctx, boundary, s.secrets.Hash(token))
+	row, current, err := s.presentedRefresh(ctx, tx, boundary, token)
 	if err != nil {
 		return out, err
-	}
-	if row.Revoked || !row.Expires.After(time.Now()) {
-		return out, errx.Unauthorized("invalid refresh token")
-	}
-	if row.Used {
-		if err = tx.RevokeSession(ctx, row.ID); err != nil {
-			return out, err
-		}
-		if err = tx.Commit(); err != nil {
-			return out, err
-		}
-		return out, errx.Unauthorized("refresh token replay revoked session")
 	}
 	now := time.Now()
 	expires := policy.RefreshExpiry(now, row.Authenticated, row.Expires)
@@ -595,13 +648,11 @@ func (s *Service) Refresh(ctx context.Context, boundary authentication.Context, 
 	if err != nil {
 		return out, err
 	}
-	if err = tx.UseRefresh(ctx, s.secrets.Hash(token)); err != nil {
-		return out, err
-	}
 	out.User, out.Session, out.AMR, out.Authenticated = row.User, row.ID, row.AMR, row.Authenticated
-	out.Refresh, err = s.saveRefresh(ctx, tx, row.User, row.ID, expires)
-	if err != nil {
-		return out, err
+	if out.Refresh = current; current == "" {
+		if out.Refresh, err = s.rotateRefresh(ctx, tx, token, row, expires); err != nil {
+			return out, err
+		}
 	}
 	return out, tx.Commit()
 }

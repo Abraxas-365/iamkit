@@ -528,8 +528,9 @@ In the resource flow:
   disappears at the next refresh, and comes back if it is given back. Removing
   the user from the organization, suspending the user or changing their direct
   grants or roles ends the authorization.
-- **Refresh tokens rotate.** Reusing a spent refresh token revokes the whole
-  authorization. A refresh may send a narrower `scope` and gets only those
+- **Refresh tokens rotate.** A spent refresh token presented again within 30
+  seconds gets the current one; later it revokes the whole authorization. A
+  refresh may send a narrower `scope` and gets only those
   scopes. The refresh token keeps the consent, so later refreshes can get the
   rest again. A scope never granted is `invalid_scope`.
 - A `resource` on the token request must equal the authorization's. When it

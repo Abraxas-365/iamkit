@@ -181,7 +181,12 @@ methods per environment, narrowed by the organization's `allow_*` columns via
 any account lookup → 403 `METHOD_NOT_ALLOWED`; its `session_idle_ttl_seconds`/
 `session_max_ttl_seconds` bound identity sessions (`SignInPolicy.RefreshExpiry`)
 and plain OAuth grants (`oauth.Client.SessionDeadline`/`SessionRefreshExpiry`),
-never a protected resource's; its `mfa_required` is OR-ed into
+never a protected resource's; a spent refresh token presented again within
+`config.RefreshGrace` gets the session's current one and later ends the session:
+tokens are stored as hashes, so the current one is derived again from the spent
+one — `authsvc.presentedRefresh` with `Secrets.Successor` and
+`refresh_tokens.successor_salt`, `oauthfosite.Store.RepeatedRefresh` with the
+OAuth secret and `oauth_requests.used_at`; its `mfa_required` is OR-ed into
 `mfapg.Policy`; its `allow_signup` + `signup_organization_id`/`signup_group_id`
 drive `SignupCommands` (`Signup` parks a `signups` row and emails an
 `email_verification` code, 202 whether or not the email has an account;

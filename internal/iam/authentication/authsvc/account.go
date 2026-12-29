@@ -115,22 +115,9 @@ func (a *Account) SwitchOrganization(ctx context.Context, input authentication.S
 		return out, err
 	}
 	defer tx.Rollback()
-	hash := s.secrets.Hash(input.Token)
-	row, err := tx.Refresh(ctx, boundary, hash)
+	row, _, err := s.presentedRefresh(ctx, tx, boundary, input.Token)
 	if err != nil {
 		return out, err
-	}
-	if row.Revoked || !row.Expires.After(time.Now()) {
-		return out, errx.Unauthorized("invalid refresh token")
-	}
-	if row.Used {
-		if err = tx.RevokeSession(ctx, row.ID); err != nil {
-			return out, err
-		}
-		if err = tx.Commit(); err != nil {
-			return out, err
-		}
-		return out, errx.Unauthorized("refresh token replay revoked session")
 	}
 	if row.Impersonated {
 		return out, errx.Forbidden("impersonated sessions cannot switch organization")

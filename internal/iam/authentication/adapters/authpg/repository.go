@@ -293,22 +293,32 @@ func (t *Transaction) Refresh(ctx context.Context, b authentication.Context, has
 		ID      identity.SessionID `db:"session_id"`
 		User    identity.UserID    `db:"user_id"`
 		Expires time.Time          `db:"expires_at"`
-		Used    sql.NullTime       `db:"used_at"`
+		Used    bool               `db:"used"`
+		Recent  bool               `db:"used_recently"`
+		Salt    []byte             `db:"successor_salt"`
 		Revoked sql.NullTime       `db:"revoked_at"`
 		AMR     pq.StringArray     `db:"amr"`
 		Auth    time.Time          `db:"authenticated_at"`
 		Actor   bool               `db:"impersonated"`
 		Client  bool               `db:"oauth_client"`
 	}
-	err := t.tx.GetContext(ctx, &row, `SELECT s.id AS session_id,s.user_id,s.expires_at,t.used_at,s.revoked_at,s.amr,s.authenticated_at,(s.actor_id IS NOT NULL OR s.actor_account_id IS NOT NULL) AS impersonated,(s.oauth_client_id IS NOT NULL) AS oauth_client FROM refresh_tokens t JOIN sessions s ON s.id=t.session_id AND s.environment_id=t.environment_id WHERE t.secret_hash=$1 AND s.environment_id=$2 AND s.organization_id=$3 AND s.application_id=$4 AND s.resource_id=$5 AND t.expires_at>now() FOR UPDATE OF s,t`, hash, b.EnvironmentID, b.OrganizationID, b.ApplicationID, b.ResourceID)
-	return authentication.Session{ID: row.ID, User: row.User, Expires: row.Expires, Used: row.Used.Valid, Revoked: row.Revoked.Valid, AMR: []string(row.AMR), Authenticated: row.Auth, Impersonated: row.Actor, OAuthClient: row.Client}, credentialError(err)
+	err := t.tx.GetContext(ctx, &row, `SELECT s.id AS session_id,s.user_id,s.expires_at,t.used_at IS NOT NULL AS used,COALESCE(t.used_at>clock_timestamp()-$6*interval '1 second',false) AS used_recently,t.successor_salt,s.revoked_at,s.amr,s.authenticated_at,(s.actor_id IS NOT NULL OR s.actor_account_id IS NOT NULL) AS impersonated,(s.oauth_client_id IS NOT NULL) AS oauth_client FROM refresh_tokens t JOIN sessions s ON s.id=t.session_id AND s.environment_id=t.environment_id WHERE t.secret_hash=$1 AND s.environment_id=$2 AND s.organization_id=$3 AND s.application_id=$4 AND s.resource_id=$5 AND t.expires_at>now() FOR UPDATE OF s,t`, hash, b.EnvironmentID, b.OrganizationID, b.ApplicationID, b.ResourceID, config.RefreshGrace.Seconds())
+	return authentication.Session{ID: row.ID, User: row.User, Expires: row.Expires, Used: row.Used, UsedRecently: row.Recent, Salt: row.Salt, Revoked: row.Revoked.Valid, AMR: []string(row.AMR), Authenticated: row.Auth, Impersonated: row.Actor, OAuthClient: row.Client}, credentialError(err)
+}
+func (t *Transaction) SpentRefresh(ctx context.Context, session identity.SessionID, hash []byte) (bool, []byte, error) {
+	var row struct {
+		Used bool   `db:"used"`
+		Salt []byte `db:"successor_salt"`
+	}
+	err := t.tx.GetContext(ctx, &row, `SELECT used_at IS NOT NULL AS used,successor_salt FROM refresh_tokens WHERE secret_hash=$1 AND session_id=$2 AND expires_at>now()`, hash, session)
+	return row.Used, row.Salt, credentialError(err)
 }
 func (t *Transaction) RevokeSession(ctx context.Context, id identity.SessionID) error {
 	_, err := t.tx.ExecContext(ctx, `UPDATE sessions SET revoked_at=now() WHERE id=$1`, id)
 	return failure(err)
 }
-func (t *Transaction) UseRefresh(ctx context.Context, hash []byte) error {
-	_, err := t.tx.ExecContext(ctx, `UPDATE refresh_tokens SET used_at=now() WHERE secret_hash=$1`, hash)
+func (t *Transaction) UseRefresh(ctx context.Context, hash, salt []byte) error {
+	_, err := t.tx.ExecContext(ctx, `UPDATE refresh_tokens SET used_at=clock_timestamp(),successor_salt=$2 WHERE secret_hash=$1`, hash, salt)
 	return failure(err)
 }
 func (t *Transaction) EligibleChallengeUser(ctx context.Context, environment identity.EnvironmentID, login, purpose string) (identity.UserID, string, error) {

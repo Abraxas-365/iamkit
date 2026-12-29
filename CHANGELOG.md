@@ -4,6 +4,22 @@ Changes that can affect existing deployments, newest first. Each entry lists
 its **incompatible changes** first: what behaved differently before, and what
 to do about it.
 
+## Unreleased — Repeated refreshes keep the session
+
+### Incompatible changes
+
+- **A refresh token presented again within 30 seconds of its use answers 200**,
+  at `/identity/v1/refresh` and `/oauth/token`: a new access token and the
+  session's current refresh token. It used to end the session at once, so two
+  tabs or a retry after a lost answer signed the user out. Presented later it
+  still ends the session. Switching organization takes such a token too. There
+  is nothing to configure.
+
+### Upgrade
+
+- Migration 031 adds a column to `refresh_tokens` and one to `oauth_requests`.
+  Refresh tokens issued before the upgrade keep working.
+
 ## Unreleased — rness client preset
 
 ### Added

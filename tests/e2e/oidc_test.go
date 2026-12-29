@@ -101,9 +101,13 @@ func oidcJourney(t *testing.T, app *App, call func(string, string, string, any, 
 	if rotated["refresh_token"] == refresh {
 		t.Fatal("OAuth refresh did not rotate")
 	}
-	request("POST", "/oauth/token", "application/x-www-form-urlencoded", refreshForm.Encode(), "", nil, 400)
-	if call("POST", "/identity/v1/introspect", rotated["access_token"].(string), check, 200)["active"] != false {
-		t.Fatal("OAuth replay did not revoke access")
+	// A repeated request (a lost answer) gets the current token; the replay
+	// after the grace is TestRefreshGrace.
+	if again, _ := request("POST", "/oauth/token", "application/x-www-form-urlencoded", refreshForm.Encode(), "", nil, 200); again["refresh_token"] != rotated["refresh_token"] {
+		t.Fatal("repeated OAuth refresh did not get the current token")
+	}
+	if call("POST", "/identity/v1/introspect", rotated["access_token"].(string), check, 200)["active"] != true {
+		t.Fatal("repeated OAuth refresh revoked access")
 	}
 	// Code replay must revoke refresh credentials, not only access tokens.
 	begin, res = request("GET", "/oauth/authorize?"+q.Encode(), "", "", "", nil, 200)
@@ -134,7 +138,7 @@ func oidcJourney(t *testing.T, app *App, call func(string, string, string, any, 
 		}
 	}
 	q.Set("client_id", clientID)
-	// Concurrent reuse must revoke the winning rotation too.
+	// Concurrent refreshes (two tabs) both work and end up with one token.
 	begin, res = request("GET", "/oauth/authorize?"+q.Encode(), "", "", "", nil, 200)
 	body, _ = json.Marshal(fiber.Map{"authorization_ticket": begin["authorization_ticket"], "approve": true})
 	_, res = request("POST", "/oauth/authorize/complete", "application/json", string(body), token, res.Cookies()[0], 303)
@@ -167,28 +171,22 @@ func oidcJourney(t *testing.T, app *App, call func(string, string, string, any, 
 		}()
 	}
 	close(start)
-	success, failed := 0, 0
-	winning := ""
+	kept := map[string]bool{}
 	for i := 0; i < 2; i++ {
 		r := <-results
 		if r.err != nil {
 			t.Fatal(r.err)
 		}
-		switch r.status {
-		case 200:
-			success++
-			winning = r.body["access_token"].(string)
-		case 400:
-			failed++
-		default:
-			t.Fatalf("unexpected refresh status %d", r.status)
+		if r.status != 200 {
+			t.Fatalf("concurrent refresh: %d %v", r.status, r.body)
+		}
+		kept[r.body["refresh_token"].(string)] = true
+		if call("POST", "/identity/v1/introspect", r.body["access_token"].(string), check, 200)["active"] != true {
+			t.Fatal("concurrent refresh left an access token inactive")
 		}
 	}
-	if success != 1 || failed != 1 {
-		t.Fatalf("concurrent rotation success=%d failed=%d", success, failed)
-	}
-	if call("POST", "/identity/v1/introspect", winning, check, 200)["active"] != false {
-		t.Fatal("concurrent refresh replay left winner active")
+	if len(kept) != 1 || kept[third["refresh_token"].(string)] {
+		t.Fatalf("concurrent refresh tokens = %d, want one new one", len(kept))
 	}
 	// Code exchange must use current grants, not the approval-time snapshot.
 	claims := call("POST", "/identity/v1/introspect", token, check, 200)["claims"].(map[string]any)

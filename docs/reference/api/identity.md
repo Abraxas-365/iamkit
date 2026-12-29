@@ -91,7 +91,8 @@ attempts. Delivery must be configured before issuing challenges.
 
 Profile endpoints require application-purpose access and current valid state.
 Logout revokes the session; offline JWT consumers still need expiry or online
-checking. Refresh rotates the token: never reuse the predecessor after success.
+checking. Refresh rotates the token: store the new one. The old one works again only
+[for 30 seconds](../../concepts/sessions-and-tokens.md).
 
 Federation is browser-cookie-bound over HTTPS. The callback returns JSON tokens,
 not a hosted application redirect. See [federation](../../guides/enterprise/federation.md).

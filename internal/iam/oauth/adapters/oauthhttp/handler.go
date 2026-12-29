@@ -1008,6 +1008,16 @@ func (h *Handler) token(c *fiber.Ctx) error {
 	req = req.WithContext(ctx)
 	return store.WithTokenLock(ctx, raw, kind, client.ID.String(), func() error {
 		w := httptest.NewRecorder()
+		if grant == "refresh_token" {
+			// A token spent a moment ago stands for the grant's current one.
+			current, token, err := store.RepeatedRefresh(ctx, raw)
+			if err != nil {
+				return clientError(c, err)
+			}
+			ctx = current
+			req = req.WithContext(ctx)
+			req.PostForm.Set("refresh_token", token)
+		}
 		ar, err := p.NewAccessRequest(ctx, req, oauthfosite.NewSession())
 		if err != nil {
 			// A refresh that names no scope asks for the grant's own: the

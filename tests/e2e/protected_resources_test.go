@@ -279,7 +279,9 @@ func TestProtectedResources(t *testing.T) {
 		t.Fatalf("refresh after a narrower one: %d %v", status, widened)
 	}
 
-	// D10: replaying a rotated refresh token revokes the whole family.
+	// D10: replaying a rotated refresh token (after the grace) revokes the
+	// whole family.
+	e.DB.MustExec(`UPDATE oauth_requests SET used_at=used_at-interval '31 seconds' WHERE used_at IS NOT NULL`)
 	if status, out, _ := e.tokenCall(refreshForm(client, refresh), ""); status != 400 || out["error"] != "invalid_grant" {
 		t.Fatalf("reuse: %d %v", status, out)
 	}

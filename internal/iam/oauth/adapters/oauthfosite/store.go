@@ -28,6 +28,9 @@ type Store struct {
 	// external client has a row per protected resource, and the handler
 	// picked this one.
 	Bound *oauth.Client
+	// secret is the deployment's OAuth secret (set by NewProvider), which
+	// derives rotated refresh tokens.
+	secret []byte
 }
 
 // Client is the client a client_id names: the bound client by the id it
@@ -287,6 +290,10 @@ func (s *Store) DeleteAccessTokenSession(ctx context.Context, key string) error 
 	return s.remove(ctx, "access", key)
 }
 func (s *Store) CreateRefreshTokenSession(ctx context.Context, key, _ string, r fosite.Requester) error {
+	if repeated(ctx) {
+		// The grant's current token: already stored.
+		return nil
+	}
 	return s.put(ctx, "refresh", key, r, time.Until(r.GetSession().GetExpiresAt(fosite.RefreshToken)))
 }
 func (s *Store) GetRefreshTokenSession(ctx context.Context, key string, session fosite.Session) (fosite.Requester, error) {
@@ -300,7 +307,8 @@ func (s *Store) RotateRefreshToken(ctx context.Context, id, key string) error {
 	if err := s.lock(ctx, id); err != nil {
 		return err
 	}
-	res, err := s.executor(ctx).ExecContext(ctx, `UPDATE oauth_requests SET active=false WHERE environment_id=$1 AND kind='refresh' AND request_id=$2 AND signature_hash=$3 AND active AND expires_at>now()`, s.Environment, id, SignatureHash(key))
+	// A repeated request keeps the token, which must still be active.
+	res, err := s.executor(ctx).ExecContext(ctx, `UPDATE oauth_requests SET active=$4,used_at=CASE WHEN $4 THEN used_at ELSE clock_timestamp() END WHERE environment_id=$1 AND kind='refresh' AND request_id=$2 AND signature_hash=$3 AND active AND expires_at>now()`, s.Environment, id, SignatureHash(key), repeated(ctx))
 	if err != nil {
 		return wrap(err, "rotate token")
 	}

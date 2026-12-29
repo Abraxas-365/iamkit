@@ -52,7 +52,8 @@ without a user use [service accounts](../machines/service-accounts.md) and
 
 The interaction must remain browser-bound over HTTPS. Do not try to complete a
 stolen ticket from a server without the binding. Request `offline_access`
-when refresh is needed and manage refresh rotation/replay carefully.
+when refresh is needed and store the new refresh token of every answer: the old
+one works again only [for 30 seconds](../../concepts/sessions-and-tokens.md).
 
 ### `prompt` and `max_age`
 

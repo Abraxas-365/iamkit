@@ -99,7 +99,7 @@ func (t *testTransaction) CreateSession(context.Context, authentication.Context,
 func (t *testTransaction) SaveRefresh(context.Context, []byte, identity.UserID, identity.SessionID, time.Time) error {
 	return nil
 }
-func (t *testTransaction) UseRefresh(context.Context, []byte) error                  { return nil }
+func (t *testTransaction) UseRefresh(context.Context, []byte, []byte) error          { return nil }
 func (t *testTransaction) Commit() error                                             { t.committed = true; return nil }
 func (t *testTransaction) Rollback() error                                           { t.rolledBack = true; return nil }
 func (t *testTransaction) RevokeSession(context.Context, identity.SessionID) error   { return nil }
@@ -120,6 +120,10 @@ type testSecrets struct{}
 func (testSecrets) Generate(string) (string, []byte, error) { return "refresh", []byte("hash"), nil }
 func (testSecrets) Hash(s string) []byte                    { return []byte(s) }
 func (testSecrets) Code() (string, error)                   { return "12345678", nil }
+func (testSecrets) Salt() ([]byte, error)                   { return []byte("salt"), nil }
+func (testSecrets) Successor(_, raw string, _ []byte) (string, []byte) {
+	return raw + "+", []byte(raw + "+")
+}
 
 type failedDelivery struct{}
 
