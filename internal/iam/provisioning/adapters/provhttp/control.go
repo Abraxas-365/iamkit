@@ -25,6 +25,7 @@ func (h *Control) Register(r fiber.Router) {
 	r.Get("/provisioning-credentials", h.credentials)
 	r.Delete("/provisioning-credentials/:id", h.revoke)
 	r.Post("/provisioned-identities", h.link)
+	r.Put("/provisioning-connections/:connection/profile-mapping", h.setProfileMapping)
 }
 func (h *Control) mutation(c *fiber.Ctx) provisioning.Mutation {
 	return provisioning.Mutation{Environment: envParam(c), Actor: h.actor(c), Action: c.Method(), Target: c.Path()}
@@ -56,6 +57,23 @@ func (h *Control) link(c *fiber.Ctx) error {
 		return errx.Validation("invalid request")
 	}
 	if err := h.commands.Link(c.UserContext(), h.mutation(c), input); err != nil {
+		return err
+	}
+	return c.SendStatus(204)
+}
+
+// setProfileMapping replaces which SCIM attributes fill the profile of the
+// connection's users.
+func (h *Control) setProfileMapping(c *fiber.Ctx) error {
+	id, err := identity.ParseConnectionID(c.Params("connection"))
+	if err != nil {
+		return errx.NotFound("directory connection not found")
+	}
+	var input provisioning.MappingInput
+	if err := c.BodyParser(&input); err != nil {
+		return errx.Validation("invalid request")
+	}
+	if err := h.commands.SetProfileMapping(c.UserContext(), h.mutation(c), identity.OrganizationID{}, id, input); err != nil {
 		return err
 	}
 	return c.SendStatus(204)

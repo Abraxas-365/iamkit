@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/base64"
+	"encoding/json"
 	"net/url"
 	"regexp"
 	"slices"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/Abraxas-365/iamkit/internal/errx"
 	"github.com/Abraxas-365/iamkit/internal/iam/authentication"
+	"github.com/Abraxas-365/iamkit/internal/iam/user"
 	"github.com/Abraxas-365/iamkit/internal/identity"
 )
 
@@ -63,6 +65,10 @@ type Connection struct {
 	// organization at every sign-in (organization connections only). Find
 	// loads them; Update replaces the stored set with them.
 	GroupMappings []GroupMapping
+	// ProfileMapping fills profile attributes the user schema marks
+	// x-iamkit-idp from the provider's attributes at every sign-in
+	// (organization connections only).
+	ProfileMapping user.AttributeMapping
 }
 
 // Scoped reports whether the connection belongs to one organization.
@@ -102,6 +108,12 @@ func (c Connection) Validate() error {
 	}
 	if len(c.GroupMappings) > 0 && !c.Scoped() {
 		return errx.Validation("group_mappings apply to organization connections; organization_id is required")
+	}
+	if err := c.ProfileMapping.Validate(); err != nil {
+		return err
+	}
+	if err := ValidateProfileMapping(c.Provider, c.Scoped(), c.ProfileMapping); err != nil {
+		return err
 	}
 	return ValidateGroupMappings(c.GroupMappings)
 }
@@ -209,6 +221,10 @@ type ConnectionInput struct {
 	// GroupMappings (organization connections): IdP group values and the
 	// groups of the organization they put users in.
 	GroupMappings []GroupMapping `json:"group_mappings"`
+	// ProfileMapping (organization connections): for each profile attribute
+	// the user schema marks x-iamkit-idp, the provider's attribute that
+	// fills it.
+	ProfileMapping user.AttributeMapping `json:"profile_mapping"`
 	// Draft (SAML only) creates the connection inactive and without
 	// metadata, to learn the service provider values (entity ID, ACS,
 	// metadata URL) before configuring the identity provider; PATCH
@@ -241,6 +257,12 @@ func (i ConnectionInput) Validate() error {
 		return errx.Validation("group_mappings apply to organization connections; organization_id is required")
 	}
 	if err := ValidateGroupMappings(NormalizeGroupMappings(i.GroupMappings)); err != nil {
+		return err
+	}
+	if err := i.ProfileMapping.Validate(); err != nil {
+		return err
+	}
+	if err := ValidateProfileMapping(i.provider(), !i.Organization.IsZero(), i.ProfileMapping.Normalized()); err != nil {
 		return err
 	}
 	if i.Draft {
@@ -324,7 +346,7 @@ func (i ConnectionInput) Validate() error {
 // service seals ClientSecret separately.
 func (i ConnectionInput) Connection(environment identity.EnvironmentID) Connection {
 	c := Connection{Environment: environment, Organization: i.Organization, Name: strings.TrimSpace(i.Name), Issuer: i.issuer(), Client: strings.TrimSpace(i.Client), SecretEnv: i.SecretEnv, JIT: !i.Organization.IsZero(), JITGroup: i.JITGroup, Enforcement: i.Enforcement,
-		Provider: i.provider(), Options: i.Options.Normalized(), Draft: i.Draft, Signup: i.Signup, LinkEmail: i.LinkEmail, SignupOrganization: i.SignupOrganization, SignupGroup: i.SignupGroup, UpdateProfile: i.UpdateProfile, GroupMappings: NormalizeGroupMappings(i.GroupMappings)}
+		Provider: i.provider(), Options: i.Options.Normalized(), Draft: i.Draft, Signup: i.Signup, LinkEmail: i.LinkEmail, SignupOrganization: i.SignupOrganization, SignupGroup: i.SignupGroup, UpdateProfile: i.UpdateProfile, GroupMappings: NormalizeGroupMappings(i.GroupMappings), ProfileMapping: i.ProfileMapping.Normalized()}
 	if i.JIT != nil {
 		c.JIT = *i.JIT
 	}
@@ -367,6 +389,9 @@ type ConnectionUpdate struct {
 	// GroupMappings replaces the connection's mappings: absent or null keeps
 	// them, [] clears them.
 	GroupMappings []GroupMapping `json:"group_mappings"`
+	// ProfileMapping replaces the connection's profile mapping: absent or
+	// null keeps it, {} clears it (values already synced stay).
+	ProfileMapping user.AttributeMapping `json:"profile_mapping"`
 }
 
 func (u ConnectionUpdate) Validate() error {
@@ -378,6 +403,9 @@ func (u ConnectionUpdate) Validate() error {
 	}
 	if u.ClientSecret != nil && (*u.ClientSecret == "" || len(*u.ClientSecret) > MaxClientSecret) {
 		return errx.Validation("client_secret must be non-empty and at most 4096 characters")
+	}
+	if err := u.ProfileMapping.Validate(); err != nil {
+		return err
 	}
 	if u.Enforcement != nil && *u.Enforcement != EnforcementOptional && *u.Enforcement != EnforcementEnforced {
 		return errx.Validation("enforcement must be optional or enforced")
@@ -417,6 +445,9 @@ func (u ConnectionUpdate) Apply(c Connection) (Connection, error) {
 	}
 	if u.GroupMappings != nil {
 		c.GroupMappings = NormalizeGroupMappings(u.GroupMappings)
+	}
+	if u.ProfileMapping != nil {
+		c.ProfileMapping = u.ProfileMapping.Normalized()
 	}
 	// Turning sign-up off drops where it signed users up to.
 	if u.Signup != nil && !*u.Signup {
@@ -469,6 +500,9 @@ type Claims struct {
 	// ID token claim, userinfo member or directory attribute), cleaned by
 	// CleanGroups; the connection's group mappings read them.
 	Groups []string
+	// Attributes are the values of the connection's ProfileMapping by
+	// profile attribute; null when the provider did not send one.
+	Attributes map[string]json.RawMessage
 	// HostedDomain is Google's hd claim: the Workspace domain of the
 	// account, empty for personal Google accounts.
 	HostedDomain string
@@ -834,6 +868,9 @@ type ConnectionDetail struct {
 	// GroupMappings are the IdP group values mapped to groups of the
 	// organization; empty for environment connections.
 	GroupMappings []GroupMapping `json:"group_mappings" db:"-"`
+	// ProfileMapping names, by profile attribute, the provider's attribute
+	// that fills it; empty for environment connections.
+	ProfileMapping user.AttributeMapping `json:"profile_mapping" db:"-"`
 	// Callback is the redirect URI to register at the provider (for SAML the
 	// assertion consumer service).
 	Callback string `json:"callback_url" db:"-"`

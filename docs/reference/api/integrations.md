@@ -49,11 +49,17 @@ requires owner. Credential responses are secrets and must be captured once.
 | `PUT /service-accounts/:id/authentication` | `token_endpoint_auth_method`, `token_endpoint_auth_signing_alg`, `jwks`, `jwks_uri` (the whole configuration) | 200 account; audited `service_account.authentication` |
 | `PUT /service-accounts/:id/impersonation` | `allowed` (bool) — the account may impersonate users through [token exchange](oauth-oidc.md) | 200 account (`can_impersonate`); workspace owners only (403 otherwise); audited `service_account.impersonation`; `false` ends the sessions it opened |
 | `DELETE /service-accounts/:id` | — | 204 |
-| `POST /provisioning-credentials` | `name,organization_id`, optional `connection_id,expires_in,adopt_existing_members,adopt_scope` (`any`\|`verified_domains`), `map_phone` (sync SCIM mobile numbers) | 201 `{id,secret,expires_at,connection_id}` |
-| `GET /provisioning-credentials` | — | 200 array (includes `organization_name,connection_name,adopt_existing_members,adopt_scope,map_phone`) |
+| `POST /provisioning-credentials` | `name,organization_id`, optional `connection_id,expires_in,adopt_existing_members,adopt_scope` (`any`\|`verified_domains`), `map_phone` (sync SCIM mobile numbers), `profile_mapping` | 201 `{id,secret,expires_at,connection_id}` |
+| `GET /provisioning-credentials` | — | 200 array (includes `organization_name,connection_name,adopt_existing_members,adopt_scope,map_phone,profile_mapping`) |
 | `DELETE /provisioning-credentials/:id` | — | 204 |
+| `PUT /provisioning-connections/:connection/profile-mapping` | `profile_mapping`: SCIM attribute by [profile attribute](../../guides/enterprise/scim-provisioning.md#profile-attributes); `{}` clears it | 204 |
 | `POST /provisioned-identities` | `connection_id,user_id,external_id`; also re-anchors deprovisioned or internally anchored identities | 204 |
 | `POST /impersonations` | `organization_id,application_id,resource_id,user_id,reason` | 200 access token without refresh |
+
+`profile_mapping` on `/federation-connections` (organization connections only)
+names the provider's attribute that fills each
+[profile attribute](../../guides/enterprise/federation.md#profile-attributes);
+on `PATCH`, leaving it out keeps it and `{}` clears it.
 
 `jit_provisioning` (default `true`), `jit_group_id` and `enforcement`
 (`optional`\|`enforced`) require `organization_id`. The default group must be

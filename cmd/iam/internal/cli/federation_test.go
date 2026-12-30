@@ -44,3 +44,25 @@ func TestFederationTest(t *testing.T) {
 		t.Fatal("a refused test must fail")
 	}
 }
+
+func TestFederationMapAttribute(t *testing.T) {
+	handler := ok(204, "")
+	_, _, seen, err := runCLI(t, handler, "federation", "update", "conn-1", "--map-attribute", "department=departmentNumber", "--map-attribute", "city=address.city")
+	want := map[string]any{"profile_mapping": map[string]any{"department": "departmentNumber", "city": "address.city"}}
+	if err != nil || len(seen) != 1 || seen[0].Method != "PATCH" || !reflect.DeepEqual(seen[0].Body, want) {
+		t.Fatalf("map: %v %+v", err, seen)
+	}
+	_, _, seen, err = runCLI(t, handler, "federation", "update", "conn-1", "--clear-attributes")
+	if err != nil || len(seen) != 1 || !reflect.DeepEqual(seen[0].Body, map[string]any{"profile_mapping": map[string]any{}}) {
+		t.Fatalf("clear: %v %+v", err, seen)
+	}
+	for _, args := range [][]string{{"--map-attribute", "department"}, {"--map-attribute", "=x"}, {"--map-attribute", "a=b", "--clear-attributes"}} {
+		if _, _, seen, err = runCLI(t, handler, append([]string{"federation", "update", "conn-1"}, args...)...); err == nil || len(seen) != 0 {
+			t.Fatalf("%v: err = %v, requests = %d", args, err, len(seen))
+		}
+	}
+	_, _, seen, err = runCLI(t, ok(201, `{"id":"conn-1"}`), "federation", "create", "--name", "Okta", "--issuer", "https://idp.example", "--client-id", "x", "--secret-env", "IAMKIT_PROVIDER_X", "--organization", "org-1", "--map-attribute", "title=title")
+	if err != nil || !reflect.DeepEqual(seen[0].Body["profile_mapping"], map[string]any{"title": "title"}) {
+		t.Fatalf("create: %v %+v", err, seen)
+	}
+}

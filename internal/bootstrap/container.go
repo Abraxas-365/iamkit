@@ -376,9 +376,9 @@ func New(db *sqlx.DB, key *rsa.PrivateKey, issuer string, delivery authenticatio
 	s.Authorization = authorizationModule.HTTP
 	s.ResourceGrants = authorizationModule.ResourceGrants
 	s.Descriptions = authorizationModule.Descriptions
-	federationModule := fedmodule.New(fedmodule.Deps{DB: db, Issuer: issuer, Cipher: o.sealer, Keys: signingModule.Keyring, Transport: o.transport, LDAPAllowed: list(os.Getenv("IAMKIT_LDAP_ALLOWED_HOSTS")), LDAPDial: o.ldapDial, Sessions: authenticationModule.Sessions, Actions: actionModule.Runner, Quota: usageModule.Commands, Discovery: shared, ActorID: server.OperatorID, Respond: s.RespondLogin})
+	federationModule := fedmodule.New(fedmodule.Deps{DB: db, Issuer: issuer, Cipher: o.sealer, Keys: signingModule.Keyring, Transport: o.transport, LDAPAllowed: list(os.Getenv("IAMKIT_LDAP_ALLOWED_HOSTS")), LDAPDial: o.ldapDial, Sessions: authenticationModule.Sessions, Actions: actionModule.Runner, Quota: usageModule.Commands, Discovery: shared, ActorID: server.OperatorID, Respond: s.RespondLogin, Schemas: userModule.Queries, Validator: userModule.Validator})
 	s.Federation = federationModule.HTTP
-	provisioningModule := provmodule.New(provmodule.Deps{DB: db, Quota: usageModule.Commands, ActorID: server.OperatorID})
+	provisioningModule := provmodule.New(provmodule.Deps{DB: db, Quota: usageModule.Commands, ActorID: server.OperatorID, Schemas: userModule.Queries, Validator: userModule.Validator})
 	s.ProvisioningControl = provisioningModule.Control
 	s.Provisioning = provisioningModule.HTTP
 	applicationModule := appmodule.New(appmodule.Deps{DB: db, Quota: usageModule.Commands, ActorID: server.OperatorID})

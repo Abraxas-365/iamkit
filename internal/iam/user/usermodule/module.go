@@ -44,6 +44,9 @@ type Module struct {
 	Keys        *userhttp.Keys
 	// Phones is self-service phone verification (nil without Deps.SMS).
 	Phones user.PhoneCommands
+	// Validator checks profiles against the user schema, for the modules
+	// that write identity providers' attributes.
+	Validator user.SchemaValidator
 }
 
 func New(deps Deps) Module {
@@ -69,7 +72,7 @@ func New(deps Deps) Module {
 		handler.SetPhones(phones)
 	}
 	return Module{
-		Commands: service, Queries: service, HTTP: handler, Phones: phones,
+		Commands: service, Queries: service, HTTP: handler, Phones: phones, Validator: userschema.Validator{},
 		KeyCommands: keys, KeyQueries: keys,
 		Keys: userhttp.NewKeys(keys, keys, deps.ActorID),
 	}

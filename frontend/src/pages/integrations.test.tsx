@@ -259,6 +259,53 @@ it('hides the impersonation switch from admins', async () => {
   expect(screen.queryByRole('menuitem', { name: 'Allow impersonation' })).toBeNull()
 })
 
+it('maps SCIM attributes to the profile attributes the schema opened', async () => {
+  const base = fetchMock.getMockImplementation()!
+  const user = userEvent.setup()
+  fetchMock.mockImplementation(async (url: string, init: RequestInit = {}) => {
+    if (init.method === 'PUT') return new Response(null, { status: 204 })
+    if (url.includes('/user-schema')) return Response.json({ schema: { type: 'object', properties: { department: { type: 'string', 'x-iamkit-idp': true }, title: { type: 'string', title: 'Job title', 'x-iamkit-idp': true }, plan: { type: 'string' } } }, version: 1 })
+    if (url.includes('/provisioning-credentials')) return Response.json([{ ...token, profile_mapping: { title: 'title', old: 'x' } }])
+    return base(url, init)
+  })
+  open('provisioning')
+  await user.click(await screen.findByRole('button', { name: 'Actions for Acme directory' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Map profile attributes' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(((await within(dialog).findByLabelText(/Job title/)) as HTMLInputElement).value).toBe('title')
+  expect(within(dialog).queryByLabelText('plan')).toBeNull()
+  await user.clear(within(dialog).getByLabelText(/Job title/))
+  await user.type(within(dialog).getByLabelText('department'), ' urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department ')
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(calls('PUT')).toEqual([{ url: `/management/v1${env}/provisioning-connections/sc1/profile-mapping`, body: { profile_mapping: { department: 'urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department' } } }]))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+it('shows and edits the profile mapping of an SSO connection', async () => {
+  const base = fetchMock.getMockImplementation()!
+  const user = userEvent.setup()
+  let detail: Record<string, unknown> = { ...connection, profile_mapping: { department: 'dept' } }
+  fetchMock.mockImplementation(async (url: string, init: RequestInit = {}) => {
+    if (!init.method || init.method === 'GET') {
+      if (url.endsWith('/federation-connections/f1')) return Response.json(detail)
+      if (url.includes('/user-schema')) return Response.json({ error: { code: 'NOT_FOUND', message: 'no user schema is saved' } }, { status: 404 })
+    }
+    return base(url, init)
+  })
+  open('federation/f1')
+  expect(await screen.findByText('dept')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Map profile attributes' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(await within(dialog).findByText(/Turn that on for the ones you want in User schema/)).toBeTruthy()
+  expect(within(dialog).queryByRole('button', { name: 'Save' })).toBeNull()
+  cleanup()
+
+  detail = { ...connection, provider: 'github', organization_id: null }
+  open('federation/f1')
+  expect(await screen.findByRole('heading', { name: 'Acme Entra' })).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Map profile attributes' })).toBeNull()
+})
+
 it('turns on mobile phone sync when issuing another SCIM token', async () => {
   const base = fetchMock.getMockImplementation()!
   fetchMock.mockImplementation(async (url: string, init: RequestInit = {}) => init.method === 'POST' && url.includes('/provisioning-credentials')

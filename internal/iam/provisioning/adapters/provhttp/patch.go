@@ -9,6 +9,7 @@ import (
 
 	"github.com/Abraxas-365/iamkit/internal/errx"
 	"github.com/Abraxas-365/iamkit/internal/iam/provisioning"
+	"github.com/Abraxas-365/iamkit/internal/iam/user"
 )
 
 // SCIM error types (RFC 7644 §3.12) carried in errx details so the SCIM
@@ -66,7 +67,8 @@ func parseFilter(raw string) (field, value string, err error) {
 // Supported attributes: active, displayName/name.formatted, userName (rename),
 // externalId (upgrade of a derived anchor), emails (aliases),
 // phoneNumbers[type eq "mobile"] (stored only when the connection maps
-// phones) and the enterprise manager. Attributes IAMKit does not store (name.givenName, title,
+// phones) and the enterprise manager; patchedAttributes reads the ones the
+// connection maps to the profile. The rest (name.givenName, title,
 // department, addresses, …) are ignored, as directories send their full
 // attribute mapping and treat any 400 as a sync failure.
 func applyPatch(old provisioning.User, ops []patchOp) (provisioning.Update, error) {
@@ -125,6 +127,27 @@ func applyPatch(old provisioning.User, ops []patchOp) (provisioning.Update, erro
 		update.Aliases = &aliases
 	}
 	return update, nil
+}
+
+// patchedAttributes is what the operations do to the attributes the
+// connection maps to the profile; the ones they do not name are left out.
+func patchedAttributes(mapping user.AttributeMapping, old provisioning.User, ops []patchOp) map[string]json.RawMessage {
+	if len(mapping) == 0 {
+		return nil
+	}
+	values := map[string]json.RawMessage{}
+	for _, op := range ops {
+		var value any
+		if len(op.Value) > 0 {
+			decoder := json.NewDecoder(bytes.NewReader(op.Value))
+			decoder.UseNumber()
+			if decoder.Decode(&value) != nil {
+				continue
+			}
+		}
+		provisioning.PatchValues(mapping, values, old.Attributes, strings.ToLower(op.Op), strings.TrimSpace(op.Path), value)
+	}
+	return values
 }
 
 // patchState accumulates PATCH operations; emails[] edits apply to a working

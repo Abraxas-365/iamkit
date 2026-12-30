@@ -53,6 +53,7 @@ func norm(rel string) string { return strings.TrimPrefix(rel, "iam/") }
 var sharedSQL = map[string]string{
 	"event/adapters/eventpg":         "every write records its event in the writer's own transaction (TestEventWriterOnlyInPostgresAdapters)",
 	"authentication/adapters/authpg": "authpg.Resolve (one query for a session's access) and authpg.Wrap (a transaction handle) run inside other modules' transactions",
+	"user/adapters/profilepg":        "profilepg.Apply lays an identity provider's attributes over the user's profile in the transaction of the sign-in (fedpg) or SCIM call (provpg)",
 }
 
 // siblingAdapters are the other documented exceptions: one adapter of a

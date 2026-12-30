@@ -2194,6 +2194,15 @@
           "organization_name": {
             "type": "string"
           },
+          "profile_mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "provider": {
             "type": "string"
           },
@@ -2252,6 +2261,7 @@
           "options",
           "organization_id",
           "organization_name",
+          "profile_mapping",
           "provider",
           "secret_env",
           "secret_source",
@@ -2310,6 +2320,15 @@
           "organization_id": {
             "description": "UUID (empty when unset)",
             "type": "string"
+          },
+          "profile_mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
           },
           "provider": {
             "type": "string"
@@ -2410,6 +2429,15 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "profile_mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
             ]
           },
           "signup": {
@@ -2752,6 +2780,15 @@
           "organization_id": {
             "description": "UUID (empty when unset)",
             "type": "string"
+          },
+          "profile_mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -2792,6 +2829,15 @@
           "organization_name": {
             "type": "string"
           },
+          "profile_mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
           "revoked_at": {
             "format": "date-time",
             "type": [
@@ -2811,6 +2857,7 @@
           "name",
           "organization_id",
           "organization_name",
+          "profile_mapping",
           "revoked_at"
         ],
         "type": "object"
@@ -5941,6 +5988,20 @@
         ],
         "type": "object"
       },
+      "MappingInputInput": {
+        "properties": {
+          "profile_mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
       "MemberUpdateInput": {
         "properties": {
           "sso_bypass": {
@@ -8560,6 +8621,52 @@
           "phone",
           "phone_verified",
           "username"
+        ],
+        "type": "object"
+      },
+      "ProfileAttribute": {
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "types": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "description",
+          "name",
+          "title",
+          "types"
+        ],
+        "type": "object"
+      },
+      "ProfileAttributes": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileAttribute"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "items"
         ],
         "type": "object"
       },
@@ -20013,6 +20120,72 @@
         ]
       }
     },
+    "/api/v1/environments/{environment}/organizations/{organization}/admin/directory-connections/{connection}/profile-mapping": {
+      "put": {
+        "operationId": "putApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminDirectoryConnectionsbyConnectionProfileMapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "environment",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "organization",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "connection",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              },
+              "text/plain": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "setDirectoryMapping replaces which SCIM attributes fill the profile of the connection's users.",
+        "tags": [
+          "Scoped API"
+        ]
+      }
+    },
     "/api/v1/environments/{environment}/organizations/{organization}/admin/domains": {
       "get": {
         "operationId": "getApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminDomains",
@@ -22250,6 +22423,71 @@
             "accessToken": []
           }
         ],
+        "tags": [
+          "Scoped API"
+        ]
+      }
+    },
+    "/api/v1/environments/{environment}/organizations/{organization}/admin/profile-attributes": {
+      "get": {
+        "operationId": "getApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminProfileAttributes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "environment",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "organization",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileAttributes"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              },
+              "text/plain": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "accessToken": []
+          }
+        ],
+        "summary": "profileAttributes lists the profile attributes connections may map.",
         "tags": [
           "Scoped API"
         ]
@@ -55974,6 +56212,76 @@
             "operatorSession": []
           }
         ],
+        "tags": [
+          "Management API"
+        ]
+      }
+    },
+    "/management/v1/environments/{environment}/provisioning-connections/{connection}/profile-mapping": {
+      "put": {
+        "operationId": "putManagementEnvironmentsbyEnvironmentProvisioningConnectionsbyConnectionProfileMapping",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "environment",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "connection",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MappingInputInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              },
+              "text/plain": {}
+            },
+            "description": "Client error"
+          },
+          "5XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Server error"
+          }
+        },
+        "security": [
+          {
+            "managementKey": []
+          },
+          {
+            "operatorSession": []
+          }
+        ],
+        "summary": "setProfileMapping replaces which SCIM attributes fill the profile of the connection's users.",
         "tags": [
           "Management API"
         ]

@@ -2,12 +2,16 @@ package provpg
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
 	"github.com/Abraxas-365/iamkit/internal/errx"
 	"github.com/Abraxas-365/iamkit/internal/iam/event/adapters/eventpg"
 	"github.com/Abraxas-365/iamkit/internal/iam/provisioning"
+	"github.com/Abraxas-365/iamkit/internal/iam/user"
+	"github.com/Abraxas-365/iamkit/internal/iam/user/adapters/profilepg"
 	"github.com/Abraxas-365/iamkit/internal/identity"
 	"github.com/Abraxas-365/iamkit/internal/query"
 )
@@ -22,12 +26,12 @@ func (r *Repository) IssueCredential(ctx context.Context, m provisioning.Mutatio
 	}
 	defer tx.Rollback()
 	if create {
-		_, err = tx.ExecContext(ctx, `INSERT INTO provisioning_connections(id,environment_id,organization_id,name,adopt_existing_members,adopt_scope,map_phone) VALUES($1,$2,$3,$4,coalesce($5,false),coalesce($6,'any'),coalesce($7,false))`, out.Connection, environment, input.Organization, input.Name, input.AdoptExistingMembers, input.AdoptScope, input.MapPhone)
+		_, err = tx.ExecContext(ctx, `INSERT INTO provisioning_connections(id,environment_id,organization_id,name,adopt_existing_members,adopt_scope,map_phone,profile_mapping) VALUES($1,$2,$3,$4,coalesce($5,false),coalesce($6,'any'),coalesce($7,false),$8)`, out.Connection, environment, input.Organization, input.Name, input.AdoptExistingMembers, input.AdoptScope, input.MapPhone, profilepg.Mapping(input.ProfileMapping))
 		if err != nil {
 			return conflict(err)
 		}
-	} else if input.AdoptExistingMembers != nil || input.AdoptScope != nil || input.MapPhone != nil {
-		_, err = tx.ExecContext(ctx, `UPDATE provisioning_connections SET adopt_existing_members=coalesce($4,adopt_existing_members),adopt_scope=coalesce($5,adopt_scope),map_phone=coalesce($6,map_phone) WHERE id=$1 AND environment_id=$2 AND organization_id=$3`, out.Connection, environment, input.Organization, input.AdoptExistingMembers, input.AdoptScope, input.MapPhone)
+	} else if input.AdoptExistingMembers != nil || input.AdoptScope != nil || input.MapPhone != nil || input.ProfileMapping != nil {
+		_, err = tx.ExecContext(ctx, `UPDATE provisioning_connections SET adopt_existing_members=coalesce($4,adopt_existing_members),adopt_scope=coalesce($5,adopt_scope),map_phone=coalesce($6,map_phone),profile_mapping=CASE WHEN $7 THEN $8 ELSE profile_mapping END WHERE id=$1 AND environment_id=$2 AND organization_id=$3`, out.Connection, environment, input.Organization, input.AdoptExistingMembers, input.AdoptScope, input.MapPhone, input.ProfileMapping != nil, profilepg.Mapping(input.ProfileMapping))
 		if err != nil {
 			return failure(err)
 		}
@@ -49,7 +53,34 @@ func (r *Repository) IssueCredential(ctx context.Context, m provisioning.Mutatio
 	if input.MapPhone != nil {
 		target += fmt.Sprintf("&map_phone=%t", *input.MapPhone)
 	}
-	if err = eventpg.Audit(ctx, tx, environment, m.Actor, m.Action, target); err != nil {
+	if input.ProfileMapping != nil {
+		err = eventpg.AuditWith(ctx, tx, environment, m.Actor, m.Action, target, map[string]any{"connection_id": out.Connection.String(), "profile_mapping": input.ProfileMapping})
+	} else {
+		err = eventpg.Audit(ctx, tx, environment, m.Actor, m.Action, target)
+	}
+	if err != nil {
+		return failure(err)
+	}
+	return failure(tx.Commit())
+}
+
+// SetProfileMapping replaces the mapping of a connection, of organization
+// when it is set.
+func (r *Repository) SetProfileMapping(ctx context.Context, m provisioning.Mutation, organization identity.OrganizationID, connection identity.ConnectionID, mapping user.AttributeMapping) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return failure(err)
+	}
+	defer tx.Rollback()
+	var owner identity.OrganizationID
+	err = tx.GetContext(ctx, &owner, `UPDATE provisioning_connections SET profile_mapping=$4 WHERE environment_id=$1 AND id=$2 AND ($3::uuid IS NULL OR organization_id=$3) RETURNING organization_id`, m.Environment, connection, organization, profilepg.Mapping(mapping))
+	if errors.Is(err, sql.ErrNoRows) {
+		return errx.NotFound("directory connection not found")
+	}
+	if err != nil {
+		return failure(err)
+	}
+	if err = eventpg.AuditWith(ctx, tx, m.Environment, m.Actor, m.Action, m.Target, map[string]any{"organization_id": owner.String(), "profile_mapping": mapping}); err != nil {
 		return failure(err)
 	}
 	return failure(tx.Commit())
@@ -130,13 +161,14 @@ func (r *Repository) Credentials(ctx context.Context, environment identity.Envir
 		Adopt        bool                    `db:"adopt_existing_members"`
 		AdoptScope   string                  `db:"adopt_scope"`
 		MapPhone     bool                    `db:"map_phone"`
+		Profile      profilepg.Mapping       `db:"profile_mapping"`
 	}
-	if err := r.db.SelectContext(ctx, &rows, `SELECT k.id,k.name,k.organization_id,o.name AS organization_name,k.connection_id,c.name AS connection_name,k.expires_at,k.revoked_at,c.adopt_existing_members,c.adopt_scope,c.map_phone FROM provisioning_credentials k JOIN provisioning_connections c ON c.id=k.connection_id AND c.environment_id=k.environment_id JOIN organizations o ON o.id=k.organization_id AND o.environment_id=k.environment_id WHERE k.environment_id=$1 ORDER BY k.id`, environment); err != nil {
+	if err := r.db.SelectContext(ctx, &rows, `SELECT k.id,k.name,k.organization_id,o.name AS organization_name,k.connection_id,c.name AS connection_name,k.expires_at,k.revoked_at,c.adopt_existing_members,c.adopt_scope,c.map_phone,c.profile_mapping FROM provisioning_credentials k JOIN provisioning_connections c ON c.id=k.connection_id AND c.environment_id=k.environment_id JOIN organizations o ON o.id=k.organization_id AND o.environment_id=k.environment_id WHERE k.environment_id=$1 ORDER BY k.id`, environment); err != nil {
 		return nil, failure(err)
 	}
 	out := make([]provisioning.CredentialView, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, provisioning.CredentialView{ID: row.ID, Name: row.Name, Organization: row.Organization, OrganizationName: row.OrgName, Connection: row.Connection, ConnectionName: row.ConnName, Expires: row.Expires, Revoked: row.Revoked, Adopt: row.Adopt, AdoptScope: row.AdoptScope, MapPhone: row.MapPhone})
+		out = append(out, provisioning.CredentialView{ID: row.ID, Name: row.Name, Organization: row.Organization, OrganizationName: row.OrgName, Connection: row.Connection, ConnectionName: row.ConnName, Expires: row.Expires, Revoked: row.Revoked, Adopt: row.Adopt, AdoptScope: row.AdoptScope, MapPhone: row.MapPhone, ProfileMapping: user.AttributeMapping(row.Profile)})
 	}
 	return out, nil
 }
@@ -160,12 +192,13 @@ func (r *Repository) OrganizationCredentials(ctx context.Context, environment id
 		Adopt        bool                    `db:"adopt_existing_members"`
 		AdoptScope   string                  `db:"adopt_scope"`
 		MapPhone     bool                    `db:"map_phone"`
+		Profile      profilepg.Mapping       `db:"profile_mapping"`
 	}
-	if err := r.db.SelectContext(ctx, &rows, `SELECT k.id,k.name,k.organization_id,o.name AS organization_name,k.connection_id,c.name AS connection_name,k.expires_at,k.revoked_at,c.adopt_existing_members,c.adopt_scope,c.map_phone FROM provisioning_credentials k JOIN provisioning_connections c ON c.id=k.connection_id AND c.environment_id=k.environment_id JOIN organizations o ON o.id=k.organization_id AND o.environment_id=k.environment_id WHERE k.environment_id=$1 AND k.organization_id=$2 ORDER BY k.id LIMIT $3 OFFSET $4`, environment, organization, page.Limit, page.Offset); err != nil {
+	if err := r.db.SelectContext(ctx, &rows, `SELECT k.id,k.name,k.organization_id,o.name AS organization_name,k.connection_id,c.name AS connection_name,k.expires_at,k.revoked_at,c.adopt_existing_members,c.adopt_scope,c.map_phone,c.profile_mapping FROM provisioning_credentials k JOIN provisioning_connections c ON c.id=k.connection_id AND c.environment_id=k.environment_id JOIN organizations o ON o.id=k.organization_id AND o.environment_id=k.environment_id WHERE k.environment_id=$1 AND k.organization_id=$2 ORDER BY k.id LIMIT $3 OFFSET $4`, environment, organization, page.Limit, page.Offset); err != nil {
 		return out, failure(err)
 	}
 	for _, row := range rows {
-		out.Items = append(out.Items, provisioning.CredentialView{ID: row.ID, Name: row.Name, Organization: row.Organization, OrganizationName: row.OrgName, Connection: row.Connection, ConnectionName: row.ConnName, Expires: row.Expires, Revoked: row.Revoked, Adopt: row.Adopt, AdoptScope: row.AdoptScope, MapPhone: row.MapPhone})
+		out.Items = append(out.Items, provisioning.CredentialView{ID: row.ID, Name: row.Name, Organization: row.Organization, OrganizationName: row.OrgName, Connection: row.Connection, ConnectionName: row.ConnName, Expires: row.Expires, Revoked: row.Revoked, Adopt: row.Adopt, AdoptScope: row.AdoptScope, MapPhone: row.MapPhone, ProfileMapping: user.AttributeMapping(row.Profile)})
 	}
 	return out, nil
 }

@@ -51,8 +51,8 @@ beforeEach(() => {
     if (method === 'POST' && path === '/connections') return Response.json({ id: 'draft1' }, { status: 201 })
     if (method === 'POST' && path === '/connections/draft1/enable') return new Response(null, { status: 204 })
     if (method === 'GET' && path === '/connections/draft1') return Response.json({ id: 'draft1', draft: true, saml: { entity_id: 'https://iam.example/sp/env1/draft1', acs_url: 'https://iam.example/acs/env1/draft1', metadata_url: 'https://iam.example/sp/env1/draft1/metadata' } })
-    if (method === 'PATCH' || method === 'DELETE') return new Response(null, { status: 204 })
-    if (path === '/directories') return Response.json({ ...page([{ id: 'c1', name: 'Okta', connection_id: 'k1', expires_at: '2099-01-01T00:00:00Z', revoked_at: null, adopt_existing_members: false, adopt_scope: 'any', map_phone: false }]), scim_url: 'https://iam.example/scim/v2' })
+    if (method === 'PATCH' || method === 'DELETE' || (method === 'PUT' && path.endsWith('/profile-mapping'))) return new Response(null, { status: 204 })
+    if (path === '/directories') return Response.json({ ...page([{ id: 'c1', name: 'Okta', connection_id: 'k1', expires_at: '2099-01-01T00:00:00Z', revoked_at: null, adopt_existing_members: false, adopt_scope: 'any', map_phone: false, profile_mapping: {} }]), scim_url: 'https://iam.example/scim/v2' })
     if (path === '') return Response.json({ id: 'org1', name: 'Acme', mfa_required: false, mfa_for_federated: false, allow_password: true, allow_email_code: true, allow_social: true, allow_passkey: true })
     if (path === '/members/u1/roles') return Response.json(page([{ role_id: 'ro1', role_name: 'reader', resource_name: 'Billing API' }]))
     if (path === '/roles') return Response.json(page([{ id: 'ro1', name: 'reader', resource_name: 'Billing API' }, { id: 'ro2', name: 'editor', resource_name: 'Billing API' }]))
@@ -62,6 +62,7 @@ beforeEach(() => {
     if (path === '/audit-logs/export') return new Response('{"id":"e1"}\n', { status: 200 })
     if (path === '/audit-logs') return Response.json({ items: [{ seq: 2, id: 'e2', action: 'invoice.created', version: 1, occurred_at: '2026-09-29T10:00:00Z', created_at: '2026-09-29T10:00:00Z', actor: { type: 'user', id: 'u1', name: 'Alice' }, targets: [{ type: 'invoice', id: 'i1' }] }], next: 0 })
     if (path === '/log-streams') return Response.json({ items: [{ id: 'ls1', name: 'Org SIEM', destination: 'https', config: { url: 'https://logs.example/in' }, sources: ['audit_logs'], secret_set: true, active: true, pending: 0, created_at: '2026-09-29T10:00:00Z', updated_at: '2026-09-29T10:00:00Z' }] })
+    if (path === '/profile-attributes') return Response.json({ items: [{ name: 'department', title: 'Department', description: 'Where they work', types: ['string'] }] })
     if (path === '/events') return Response.json(page([
       { id: '2', actor_id: 'u9', actor_kind: 'user', actor_label: 'alice@acme.test', action: 'user.deactivated', target_id: 'u2', created_at: '2026-09-29T10:00:00Z' },
       { id: '1', actor_id: 'op-0000-uuid', actor_kind: 'operator', actor_label: '', action: 'POST', target_id: '/management/v1/environments/env1/organizations/org1/domains', created_at: '2026-09-29T09:00:00Z' },
@@ -162,6 +163,18 @@ it('lists directory tokens with the SCIM URL, and creates and revokes them with 
   await user.click(await screen.findByRole('menuitem', { name: 'Revoke token' }))
   await user.click(await screen.findByRole('button', { name: 'Revoke token' }))
   await waitFor(() => expect(calls.some(c => c.method === 'DELETE' && c.url.endsWith('/admin/directories/c1'))).toBe(true))
+})
+
+it('maps directory attributes to the profile attributes the platform opened', async () => {
+  const user = userEvent.setup()
+  signedIn(['iam:org:read', 'iam:org:sso:write'])
+  open('/org-admin/env1/directory')
+  await user.click(await screen.findByRole('button', { name: 'Actions for Okta' }))
+  await user.click(await screen.findByRole('menuitem', { name: 'Map profile attributes' }))
+  await user.type(await screen.findByLabelText(/Department/), 'title')
+  expect(screen.getByText('Where they work')).toBeTruthy()
+  await user.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(calls.find(c => c.method === 'PUT')).toMatchObject({ url: expect.stringMatching(/\/admin\/directory-connections\/k1\/profile-mapping$/), body: { profile_mapping: { department: 'title' } } }))
 })
 
 it('hides directory writes without iam:org:sso:write', async () => {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { toast } from 'sonner'
-import { Ban, CheckCircle2, Globe, KeyRound, Mail, Plus, RotateCcw, Server, Share2, Trash2, Unlock, UserPlus, Users } from 'lucide-react'
+import { Ban, CheckCircle2, Globe, KeyRound, ListTree, Mail, Plus, RotateCcw, Server, Share2, Trash2, Unlock, UserPlus, Users } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -22,6 +22,8 @@ import { SetupLinksPanel, type SetupLink, type IssuedSetupLink, type SetupTransp
 import { OWNER, useAdmin } from './context'
 import type { Page } from './session'
 import { portalSource } from './source'
+import { mapsProfile, ProfileMappingDialog, type ProfileMapping } from '@/components/library/profile-mapping'
+import type { ProfileAttribute } from '@/lib/user-schema'
 import { rich, t } from '@/lib/i18n'
 import { languageField, languageHint } from '@/lib/languages'
 
@@ -36,7 +38,7 @@ interface Invitation { id: string; email: string; inviter: string; status: strin
 interface Issued extends Invitation { link?: string; delivery: string }
 interface Domain { id: string; domain: string; verified: boolean; verification: { name: string; value: string } }
 interface Connection { id: string; name: string; provider: string; enforcement: string; active: boolean; draft?: boolean; linked: number }
-interface Directory { id: string; name: string; connection_id: string; expires_at: string; revoked_at: string | null; adopt_existing_members: boolean; adopt_scope: string; map_phone: boolean }
+interface Directory { id: string; name: string; connection_id: string; expires_at: string; revoked_at: string | null; adopt_existing_members: boolean; adopt_scope: string; map_phone: boolean; profile_mapping?: ProfileMapping }
 interface Directories { items: Directory[]; scim_url: string }
 interface IssuedDirectory { id: string; secret: string; expires_at: string; scim_url: string }
 interface Resource { id: string; name: string; prefix: string; require_grant: boolean }
@@ -287,12 +289,22 @@ export function DomainsPage() {
   </>
 }
 
+/** usePortalAttributes reads the profile attributes the platform lets the
+ * organization's connections fill. */
+function usePortalAttributes() {
+  const { client } = useAdmin()
+  return useCallback((signal: AbortSignal) => client.get<{ items: ProfileAttribute[] }>('/profile-attributes', signal).then(r => r.items ?? []), [client])
+}
+const noAttributes = () => t('Your platform has not opened any profile attribute to identity providers yet.')
+
 export function ConnectionsPage() {
   const { client, can, claims, setup } = useAdmin()
   const list = usePortalList<Connection>('/connections')
   const [adding, setAdding] = useState(false)
   const [guided, setGuided] = useState(false)
   const [disabling, setDisabling] = useState<Connection | null>(null)
+  const [mapping, setMapping] = useState<{ connection: Connection; current: ProfileMapping } | null>(null)
+  const attributes = usePortalAttributes()
   const write = can('iam:org:sso:write')
   const guidedTransport = useMemo<GuidedTransport>(() => ({
     create: body => client.post('/connections', body),
@@ -319,6 +331,7 @@ export function ConnectionsPage() {
         <Status active={c.active} label={c.active ? t('Active') : c.draft ? t('Draft') : t('Disabled')} />,
         write ? <RowActions label={t('Actions for {{name}}', { name: c.name })} actions={c.active ? [
           { label: c.enforcement === 'enforced' ? t('Make optional') : t('Require SSO'), onSelect: async () => { try { await client.patch(`/connections/${c.id}`, { enforcement: c.enforcement === 'enforced' ? 'optional' : 'enforced' }); toast.success(t('Connection updated')); list.reload() } catch (e) { toast.error(message(e)) } } },
+          ...(mapsProfile(c.provider) ? [{ label: t('Map profile attributes'), icon: <ListTree />, onSelect: async () => { try { const detail = await client.get<{ profile_mapping?: ProfileMapping }>(`/connections/${c.id}`); setMapping({ connection: c, current: detail.profile_mapping ?? {} }) } catch (e) { toast.error(message(e)) } } }] : []),
           { label: t('Disable'), icon: <Ban />, destructive: true, onSelect: () => setDisabling(c) },
         ] : [
           { label: t('Enable'), icon: <RotateCcw />, onSelect: async () => { try { await client.post(`/connections/${c.id}/enable`); toast.success(t('Connection enabled')); list.reload() } catch (e) { toast.error(message(e)) } } },
@@ -327,6 +340,8 @@ export function ConnectionsPage() {
     {setup && list.data.length > 0 && <div className="mt-4 space-y-3">{list.data.map(c => <ConnectionSetupInfo key={c.id} connection={c} />)}</div>}
     {adding && <CreateConnectionDialog base="" kind="sso" organization={organization} transport={transport} onClose={() => setAdding(false)} onCreated={list.reload} />}
     {guided && <GuidedSetupDialog base="" organization={organization} transport={guidedTransport} onClose={() => setGuided(false)} onDone={list.reload} onAdvanced={() => { setGuided(false); setAdding(true); list.reload() }} />}
+    {mapping && <ProfileMappingDialog name={mapping.connection.name} provider={mapping.connection.provider} mapping={mapping.current} attributes={attributes} emptyHint={noAttributes()} onClose={() => setMapping(null)}
+      save={async profile_mapping => { await client.patch(`/connections/${mapping.connection.id}`, { profile_mapping }) }} />}
     {disabling && <ConfirmDialog title={t('Disable {{name}}?', { name: disabling.name })} description={t('Its users can no longer sign in with it.')} confirmLabel={t('Disable')} onClose={() => setDisabling(null)}
       confirm={async () => { await client.delete(`/connections/${disabling.id}`); toast.success(t('Connection disabled')); list.reload() }} />}
   </>
@@ -367,6 +382,8 @@ export function DirectoryPage() {
   const [adding, setAdding] = useState(false)
   const [revoking, setRevoking] = useState<Directory | null>(null)
   const [issued, setIssued] = useState<IssuedDirectory | null>(null)
+  const [mapping, setMapping] = useState<Directory | null>(null)
+  const attributes = usePortalAttributes()
   const write = can('iam:org:sso:write')
   const create = write && <Button onClick={() => setAdding(true)}><Plus /> {t('Add token')}</Button>
   const items = list.data?.items ?? []
@@ -383,7 +400,7 @@ export function DirectoryPage() {
           <Time value={d.expires_at} />,
           state === 'active' ? <Status active /> : <Status active={false} label={state === 'revoked' ? t('Revoked') : t('Expired')} />,
         ]
-        if (write) cells.push(state === 'revoked' ? null : <RowActions label={t('Actions for {{name}}', { name: d.name })} actions={[{ label: t('Revoke token'), icon: <Ban />, destructive: true, onSelect: () => setRevoking(d) }]} />)
+        if (write) cells.push(state === 'revoked' ? null : <RowActions label={t('Actions for {{name}}', { name: d.name })} actions={[{ label: t('Map profile attributes'), icon: <ListTree />, onSelect: () => setMapping(d) }, { label: t('Revoke token'), icon: <Ban />, destructive: true, onSelect: () => setRevoking(d) }]} />)
         return cells
       })} />
     {list.data?.scim_url && <div className="mt-4"><ScimGuides url={list.data.scim_url} token={issued?.secret} /></div>}
@@ -399,6 +416,8 @@ export function DirectoryPage() {
         { name: 'map_phone', label: t('Sync mobile phone numbers'), type: 'checkbox', hint: t('Take each user\'s phone number from the directory\'s mobile number. Off: phone numbers set here are left alone.') },
       ]}
       submit={async d => { setIssued(await client.post<IssuedDirectory>('/directories', { name: d.name, expires_in: d.expires_in, adopt_existing_members: !setup && d.adopt_existing_members === true, adopt_scope: !setup && d.adopt_existing_members ? d.adopt_scope : 'any', map_phone: d.map_phone })); list.reload() }} />}
+    {mapping && <ProfileMappingDialog name={mapping.name} provider="scim" mapping={mapping.profile_mapping ?? {}} attributes={attributes} emptyHint={noAttributes()} onClose={() => setMapping(null)}
+      save={async profile_mapping => { await client.put(`/directory-connections/${mapping.connection_id}/profile-mapping`, { profile_mapping }); list.reload() }} />}
     {revoking && <ConfirmDialog title={t('Revoke {{name}}?', { name: revoking.name })} description={t('The directory using this token can no longer provision users. Users already provisioned are kept.')} confirmLabel={t('Revoke token')} onClose={() => setRevoking(null)}
       confirm={async () => { await client.delete(`/directories/${revoking.id}`); toast.success(t('Token revoked')); list.reload() }} />}
     {issued && <Dialog open onOpenChange={open => { if (!open) setIssued(null) }}><DialogContent>

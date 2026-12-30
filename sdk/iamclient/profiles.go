@@ -60,8 +60,9 @@ func (e Environment) UpdateUserProfile(ctx context.Context, user string, patch m
 
 // UserSchema is an environment's profile schema. Properties may carry
 // "x-iamkit-self": "read"|"write" (visible/editable at
-// /identity/v1/me/profile) and "x-iamkit-claim": "<name>" (released in ID
-// tokens and UserInfo with the profile scope).
+// /identity/v1/me/profile), "x-iamkit-claim": "<name>" (released in ID
+// tokens and UserInfo with the profile scope) and "x-iamkit-idp": true
+// (organization connections may fill it, see ProfileMapping).
 type UserSchema struct {
 	Schema    json.RawMessage `json:"schema"`
 	Version   int             `json:"version"`

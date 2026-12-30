@@ -89,6 +89,8 @@ var routes = []route{
 	{"DELETE", "/provisioning-credentials/:credential", ProvisioningCredentialRevoked, "provisioning_credential", "credential"},
 	{"POST", "/organizations/:organization/directories/:credential", ProvisioningCredentialCreated, "provisioning_credential", "credential"},
 	{"DELETE", "/organizations/:organization/directories/:credential", ProvisioningCredentialRevoked, "provisioning_credential", "credential"},
+	{"PUT", "/provisioning-connections/:connection/profile-mapping", ProvisioningConnectionUpdated, "provisioning_connection", "connection"},
+	{"PUT", "/organizations/:organization/directory-connections/:connection/profile-mapping", ProvisioningConnectionUpdated, "provisioning_connection", "connection"},
 	{"POST", "/organizations/:organization/setup-links/:link", OrgSetupLinkCreated, "org_setup_link", "link"},
 	{"DELETE", "/organizations/:organization/setup-links/:link", OrgSetupLinkRevoked, "org_setup_link", "link"},
 	{"POST", "/provisioned-identities", ProvisioningIdentityLinked, "user", ""},

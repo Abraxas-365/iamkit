@@ -432,6 +432,37 @@ func TestLiveListShapes(t *testing.T) {
 	}
 }
 
+func TestProfileMappings(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		got = append(got, r.Method+" "+strings.TrimPrefix(r.URL.Path, "/management/v1/environments/env-1")+" "+strings.TrimSpace(string(body)))
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	env := New(srv.URL, "ik_mgmt_test").Environment("env-1")
+	ctx := context.Background()
+	for _, err := range []error{
+		env.SetDirectoryMapping(ctx, "cn-1", ProfileMapping{"title": "title"}),
+		env.SetDirectoryMapping(ctx, "cn-1", nil),
+		env.UpdateFederation(ctx, "fc-1", FederationPatch{ProfileMapping: &ProfileMapping{}}),
+		env.UpdateFederation(ctx, "fc-1", FederationPatch{}),
+	} {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []string{
+		`PUT /provisioning-connections/cn-1/profile-mapping {"profile_mapping":{"title":"title"}}`,
+		`PUT /provisioning-connections/cn-1/profile-mapping {"profile_mapping":{}}`,
+		`PATCH /federation-connections/fc-1 {"profile_mapping":{}}`,
+		`PATCH /federation-connections/fc-1 {}`,
+	}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("requests = %s", strings.Join(got, "\n"))
+	}
+}
+
 func TestOAuthClientGrantTypes(t *testing.T) {
 	var got []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

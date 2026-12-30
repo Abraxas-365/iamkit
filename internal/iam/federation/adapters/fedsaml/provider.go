@@ -456,6 +456,7 @@ func Claims(c federation.Connection, a *saml.Assertion) (federation.Claims, erro
 		groups = []string{mapping.Groups}
 	}
 	out.Groups = federation.CleanGroups(attributeValues(a, groups...))
+	out.Attributes = c.ProfileMapping.Values(func(name string) any { return attributeValues(a, name) })
 	for _, statement := range a.AttributeStatements {
 		for _, attr := range statement.Attributes {
 			name := attr.Name

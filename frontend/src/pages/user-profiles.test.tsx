@@ -48,8 +48,8 @@ function open(path: string) {
 
 it('reads schema properties and metadata values', () => {
   expect(properties({ type: 'object', required: ['a'], properties: { b: { type: ['string', 'null'], 'x-iamkit-self': 'write' }, a: { type: 'string', 'x-iamkit-claim': 'dept' } } })).toEqual([
-    { name: 'a', type: 'string', self: '', claim: 'dept', required: true },
-    { name: 'b', type: 'string | null', self: 'write', claim: '', required: false },
+    { name: 'a', type: 'string', self: '', claim: 'dept', idp: false, required: true },
+    { name: 'b', type: 'string | null', self: 'write', claim: '', idp: false, required: false },
   ])
   expect(parseValue('{"x":1}')).toEqual({ x: 1 })
   expect(parseValue('12')).toBe(12)

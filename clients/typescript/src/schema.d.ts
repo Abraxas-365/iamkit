@@ -1044,6 +1044,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/environments/{environment}/organizations/{organization}/admin/directory-connections/{connection}/profile-mapping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** setDirectoryMapping replaces which SCIM attributes fill the profile of the connection's users. */
+        put: operations["putApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminDirectoryConnectionsbyConnectionProfileMapping"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/environments/{environment}/organizations/{organization}/admin/domains": {
         parameters: {
             query?: never;
@@ -1398,6 +1415,23 @@ export interface paths {
         put: operations["putApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminPasswordPolicy"];
         post?: never;
         delete: operations["deleteApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminPasswordPolicy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/environments/{environment}/organizations/{organization}/admin/profile-attributes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** profileAttributes lists the profile attributes connections may map. */
+        get: operations["getApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminProfileAttributes"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -6501,6 +6535,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/management/v1/environments/{environment}/provisioning-connections/{connection}/profile-mapping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** setProfileMapping replaces which SCIM attributes fill the profile of the connection's users. */
+        put: operations["putManagementEnvironmentsbyEnvironmentProvisioningConnectionsbyConnectionProfileMapping"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/management/v1/environments/{environment}/provisioning-credentials": {
         parameters: {
             query?: never;
@@ -8845,6 +8896,9 @@ export interface components {
             /** @description UUID (empty when unset) */
             organization_id: string | null;
             organization_name: string;
+            profile_mapping: {
+                [key: string]: string;
+            } | null;
             provider: string;
             saml?: components["schemas"]["ServiceProvider"] | null;
             secret_env: string;
@@ -8871,6 +8925,9 @@ export interface components {
             options?: components["schemas"]["OptionsInput"];
             /** @description UUID (empty when unset) */
             organization_id?: string;
+            profile_mapping?: {
+                [key: string]: string;
+            } | null;
             provider?: string;
             secret_env?: string;
             signup?: boolean;
@@ -8896,6 +8953,9 @@ export interface components {
             link_email?: boolean | null;
             name?: string | null;
             options?: components["schemas"]["OptionsInput"] | null;
+            profile_mapping?: {
+                [key: string]: string;
+            } | null;
             signup?: boolean | null;
             /** @description UUID (empty when unset) */
             signup_group_id?: string | null;
@@ -8988,6 +9048,9 @@ export interface components {
             name?: string;
             /** @description UUID (empty when unset) */
             organization_id?: string;
+            profile_mapping?: {
+                [key: string]: string;
+            } | null;
         };
         CredentialView: {
             adopt_existing_members: boolean;
@@ -9004,6 +9067,9 @@ export interface components {
             /** @description UUID (empty when unset) */
             organization_id: string;
             organization_name: string;
+            profile_mapping: {
+                [key: string]: string;
+            } | null;
             /** Format: date-time */
             revoked_at: string | null;
         };
@@ -9832,6 +9898,11 @@ export interface components {
             /** Format: date-time */
             revoked_at: string | null;
         };
+        MappingInputInput: {
+            profile_mapping?: {
+                [key: string]: string;
+            } | null;
+        };
         MemberUpdateInput: {
             sso_bypass?: boolean | null;
         };
@@ -10451,6 +10522,15 @@ export interface components {
             phone: string;
             phone_verified: boolean;
             username: string;
+        };
+        ProfileAttribute: {
+            description: string;
+            name: string;
+            title: string;
+            types: string[] | null;
+        };
+        ProfileAttributes: {
+            items: components["schemas"]["ProfileAttribute"][] | null;
         };
         ProfileInput: {
             /** @description UUID (empty when unset) */
@@ -15935,6 +16015,47 @@ export interface operations {
             };
         };
     };
+    putApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminDirectoryConnectionsbyConnectionProfileMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environment: string;
+                organization: string;
+                connection: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminDomains: {
         parameters: {
             query?: {
@@ -17221,6 +17342,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getApiEnvironmentsbyEnvironmentOrganizationsbyOrganizationAdminProfileAttributes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environment: string;
+                organization: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileAttributes"];
+                };
             };
             /** @description Client error */
             "4XX": {
@@ -38019,6 +38182,50 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": components["schemas"]["ProvisioningLinkInput"];
+            };
+        };
+        responses: {
+            /** @description No content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putManagementEnvironmentsbyEnvironmentProvisioningConnectionsbyConnectionProfileMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                environment: string;
+                connection: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["MappingInputInput"];
             };
         };
         responses: {

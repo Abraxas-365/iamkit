@@ -288,15 +288,17 @@ func (p Provider) Verify(ctx context.Context, c federation.Connection, code, non
 	if err = verified.Claims(&claims); err != nil {
 		return federation.Claims{}, errx.Unauthorized("invalid provider identity")
 	}
-	groups, err := idTokenGroups(verified, c.Options.GroupsClaim)
-	if err != nil {
+	var all map[string]json.RawMessage
+	if err = verified.Claims(&all); err != nil {
 		return federation.Claims{}, errx.Unauthorized("invalid provider identity")
 	}
+	groups := idTokenGroups(all, c.Options.GroupsClaim)
 	var authTime time.Time
 	if claims.AuthTime != nil && *claims.AuthTime > 0 {
 		authTime = time.Unix(*claims.AuthTime, 0)
 	}
 	out := federation.Claims{AuthTime: authTime, Groups: groups, Subject: verified.Subject, Email: claims.Email, EmailVerified: flag(claims.EmailVerified), Name: claims.Name, Picture: claims.Picture, Issuer: c.Issuer}
+	out.Attributes = c.ProfileMapping.Values(func(claim string) any { return all[claim] })
 	if c.Provider == federation.ProviderGoogle {
 		out.HostedDomain = claims.HostedDomain
 		if !c.Options.AcceptsHostedDomain(claims.HostedDomain) {
@@ -315,15 +317,11 @@ func (p Provider) Verify(ctx context.Context, c federation.Connection, code, non
 
 // idTokenGroups reads the groups of a verified ID token from claim (default
 // "groups"): an array of strings, or one string.
-func idTokenGroups(token *oidc.IDToken, claim string) ([]string, error) {
+func idTokenGroups(all map[string]json.RawMessage, claim string) []string {
 	if claim == "" {
 		claim = "groups"
 	}
-	var all map[string]json.RawMessage
-	if err := token.Claims(&all); err != nil {
-		return nil, err
-	}
-	return groupValues(all[claim]), nil
+	return groupValues(all[claim])
 }
 
 // groupValues decodes a group claim: a JSON array of strings or one string.

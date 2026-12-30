@@ -180,6 +180,7 @@ func oauth2Claims(ctx context.Context, client *http.Client, c federation.Connect
 			out.Groups = federation.CleanGroups([]string{v})
 		}
 	}
+	out.Attributes = c.ProfileMapping.Values(func(path string) any { return member(raw, path) })
 	return out, nil
 }
 

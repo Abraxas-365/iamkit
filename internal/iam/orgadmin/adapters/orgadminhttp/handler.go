@@ -76,6 +76,8 @@ func (h *Handler) Register(r fiber.Router) {
 	r.Get("/directories", h.directories)
 	r.Post("/directories", h.createDirectory)
 	r.Delete("/directories/:credential", h.revokeDirectory)
+	r.Put("/directory-connections/:connection/profile-mapping", h.setDirectoryMapping)
+	r.Get("/profile-attributes", h.profileAttributes)
 	r.Get("/setup-links", h.setupLinks)
 	r.Post("/setup-links", h.createSetupLink)
 	r.Delete("/setup-links/:link", h.revokeSetupLink)

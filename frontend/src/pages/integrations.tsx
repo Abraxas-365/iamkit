@@ -1,9 +1,10 @@
 import type { ReactNode } from 'react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowRight, Ban, Bot, Building2, Globe, KeyRound, Link2, LogIn, Plus, RotateCcw, Server, TriangleAlert, UserCog } from 'lucide-react'
+import { ArrowRight, Ban, Bot, Building2, Globe, KeyRound, Link2, ListTree, LogIn, Plus, RotateCcw, Server, TriangleAlert, UserCog } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
+import { ProfileMappingDialog, schemaAttributes, type ProfileMapping } from '@/components/library/profile-mapping'
 import { useAuth } from '@/lib/auth'
 import { usePaginatedList } from '@/hooks/use-paginated-list'
 import { message } from '@/lib/utils'
@@ -383,7 +384,7 @@ export function RedirectList({ uris, warned }: { uris: string[] | null; warned?:
 }
 
 // --- Provisioning (SCIM) Credentials ---
-interface ProvCredential { id: string; name: string; organization_id: string; organization_name: string; connection_id: string; connection_name: string; expires_at: string; revoked_at: string | null; adopt_existing_members?: boolean; adopt_scope?: 'any' | 'verified_domains'; map_phone?: boolean }
+interface ProvCredential { id: string; name: string; organization_id: string; organization_name: string; connection_id: string; connection_name: string; expires_at: string; revoked_at: string | null; adopt_existing_members?: boolean; adopt_scope?: 'any' | 'verified_domains'; map_phone?: boolean; profile_mapping?: ProfileMapping }
 const lifetimes = [
   { label: t('1 hour'), value: '1h' }, { label: t('24 hours'), value: '24h' }, { label: t('7 days'), value: '168h' }, { label: t('30 days'), value: '720h' },
   { label: t('90 days'), value: '2160h' }, { label: t('1 year'), value: '8760h' }, { label: t('No expiry'), value: 'never' },
@@ -401,6 +402,7 @@ export function ProvisioningPage() {
   const [revoke, setRevoke] = useState<ProvCredential | null>(null)
   const [secret, setSecret] = useState<{ id: string; secret: string; expires_at: string; connection_id: string } | null>(null)
   const [link, setLink] = useState<ProvCredential | null>(null)
+  const [mapping, setMapping] = useState<ProvCredential | null>(null)
   const scimURL = `${window.location.origin}/scim/v2`
   const create = canWrite && <Button onClick={() => setAdd(true)}><Plus /> {t('Connect a directory')}</Button>
 
@@ -423,6 +425,7 @@ export function ProvisioningPage() {
         ]
         if (canWrite) cells.push(<RowActions label={t('Actions for {{name}}', { name: c.name })} actions={[
           { label: t('Issue another token'), icon: <Plus />, onSelect: () => setAdd(c) },
+          { label: t('Map profile attributes'), icon: <ListTree />, onSelect: () => setMapping(c) },
           { label: t('Link a user manually'), icon: <Link2 />, onSelect: () => setLink(c) },
           ...(state === 'active' ? [{ label: t('Revoke token'), icon: <Ban />, destructive: true, onSelect: () => setRevoke(c) }] : []),
         ]} />)
@@ -430,6 +433,8 @@ export function ProvisioningPage() {
       })} />
     {add && <IssueTokenDialog base={base} path={path} existing={add === true ? null : add} onClose={() => setAdd(null)} onIssued={result => { setSecret(result); list.reload() }} />}
     {revoke && <ConfirmDialog title={t('Revoke {{name}}?', { name: revoke.name })} description={t('The directory using this token can no longer provision users. Users already provisioned are kept.')} confirmLabel={t('Revoke token')} onClose={() => setRevoke(null)} confirm={async () => { await api.delete(`${path}/${revoke.id}`); toast.success(t('Token revoked')); list.reload() }} />}
+    {mapping && <ProfileMappingDialog name={mapping.connection_name || mapping.name} provider="scim" mapping={mapping.profile_mapping ?? {}} attributes={schemaAttributes(environment!)} emptyHint={t('No attribute of the user schema is filled by identity providers. Turn that on for the ones you want in User schema.')} onClose={() => setMapping(null)}
+      save={async profile_mapping => { await api.put(`${base}/provisioning-connections/${mapping.connection_id}/profile-mapping`, { profile_mapping }); list.reload() }} />}
     {link && <FormDialog title={t('Link a user manually')} description={t('Tell {{connection}} that a directory user is an existing user here, so SCIM updates that user instead of creating a new one.', { connection: link.connection_name || t('this connection') })} submitLabel={t('Link user')} success={t('User linked')} fields={[
       { name: 'user_id', label: t('User'), type: 'select', selectPath: `${base}/users`, selectMap: named },
       { name: 'external_id', label: t('Directory user ID'), hint: t('The user\'s externalId in the directory (Entra: object ID).') },

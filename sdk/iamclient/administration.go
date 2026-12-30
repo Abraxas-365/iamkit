@@ -113,7 +113,16 @@ type CreateCredential struct {
 	// MapPhone maps SCIM phoneNumbers[type eq "mobile"] to the user's
 	// phone number (off by default).
 	MapPhone *bool `json:"map_phone,omitempty"`
+	// ProfileMapping fills profile attributes of the connection's users from
+	// SCIM attributes; see SetDirectoryMapping. Nil keeps the current one.
+	ProfileMapping ProfileMapping `json:"profile_mapping,omitempty"`
 }
+
+// ProfileMapping names, by profile attribute, the identity provider's
+// attribute that fills it. Only attributes the user schema marks
+// "x-iamkit-idp": true can be mapped, on organization connections, and only a
+// user's home organization fills their profile.
+type ProfileMapping map[string]string
 
 // IssuedCredential is a new SCIM credential; Secret (ik_scim_) is
 // returned only here.
@@ -137,6 +146,8 @@ type Credential struct {
 	AdoptExistingMembers bool       `json:"adopt_existing_members"`
 	AdoptScope           string     `json:"adopt_scope"`
 	MapPhone             bool       `json:"map_phone"`
+	// ProfileMapping is the connection's.
+	ProfileMapping ProfileMapping `json:"profile_mapping"`
 }
 
 type OAuthClient struct {
@@ -446,6 +457,10 @@ type Federation struct {
 	// value the sign-in carries, and take them out of the mapped groups it
 	// does not, at every sign-in. Unmapped groups are never touched.
 	GroupMappings []FederationGroupMapping `json:"group_mappings,omitempty"`
+	// ProfileMapping (organization connections) fills profile attributes at
+	// every sign-in from SAML or LDAP attributes, ID token claims, or
+	// dotted paths of an OAuth 2.0 provider's user info.
+	ProfileMapping ProfileMapping `json:"profile_mapping,omitempty"`
 	// Read-only. SecretSource is "env", "sealed" or "none" (SAML); SAML
 	// is set on SAML connections.
 	CallbackURL      string               `json:"callback_url,omitempty"`
@@ -479,6 +494,9 @@ type FederationPatch struct {
 	// GroupMappings replace the connection's mappings: nil keeps them, a
 	// non-nil empty slice clears them.
 	GroupMappings *[]FederationGroupMapping `json:"group_mappings,omitempty"`
+	// ProfileMapping replaces the connection's profile mapping: nil keeps
+	// it, a pointer to an empty one clears it (stored values stay).
+	ProfileMapping *ProfileMapping `json:"profile_mapping,omitempty"`
 }
 
 type ExternalIdentity struct {
@@ -773,6 +791,17 @@ func (e Environment) ProvisioningCredentials(ctx context.Context) ([]Credential,
 
 func (e Environment) RevokeProvisioningCredential(ctx context.Context, id string) error {
 	return e.operation(ctx, "DELETE", []string{"provisioning-credentials", id}, nil, nil)
+}
+
+// SetDirectoryMapping replaces the profile mapping of a SCIM connection
+// (Credential.ConnectionID): SCIM attributes by profile attribute, such as
+// {"department": "urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department"}.
+// An empty mapping clears it; values already stored stay.
+func (e Environment) SetDirectoryMapping(ctx context.Context, connection string, mapping ProfileMapping) error {
+	if mapping == nil {
+		mapping = ProfileMapping{}
+	}
+	return e.operation(ctx, "PUT", []string{"provisioning-connections", connection, "profile-mapping"}, map[string]ProfileMapping{"profile_mapping": mapping}, nil)
 }
 
 // ── OAuth Clients ──

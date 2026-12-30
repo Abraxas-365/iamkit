@@ -20,6 +20,7 @@ import (
 	"github.com/Abraxas-365/iamkit/internal/iam/federation/adapters/fedsaml"
 	"github.com/Abraxas-365/iamkit/internal/iam/federation/fedsvc"
 	"github.com/Abraxas-365/iamkit/internal/iam/signing"
+	"github.com/Abraxas-365/iamkit/internal/iam/user"
 	"github.com/gofiber/fiber/v2"
 	"github.com/jmoiron/sqlx"
 )
@@ -40,6 +41,10 @@ type Deps struct {
 	LDAPAllowed []string
 	LDAPDial    fedldap.Dialer
 	Sessions    federation.Sessions
+	// Schemas reads the user schema and Validator checks the profile values
+	// identity providers send against it (nil: no profile sync).
+	Schemas   federation.Schemas
+	Validator user.SchemaValidator
 	// Actions runs post_federation / pre_registration hooks (nil: none).
 	Actions federation.Actions
 	// Quota enforces the users limit on account-creating sign-ins (nil: none).
@@ -68,9 +73,12 @@ func New(deps Deps) Module {
 		saml: saml,
 	}
 	directory := fedldap.New(deps.Cipher, deps.LDAPAllowed, deps.LDAPDial)
-	repository := fedpg.New(deps.DB)
+	repository := fedpg.New(deps.DB, deps.Validator)
 	service := fedsvc.New(repository, provider, directory, deps.Cipher, cryptox.Generator{}, deps.Sessions, deps.Issuer)
 	service.SetLogout(saml, repository)
+	if deps.Schemas != nil {
+		service.SetSchemas(deps.Schemas)
+	}
 	if deps.Actions != nil {
 		service.SetActions(deps.Actions)
 	}

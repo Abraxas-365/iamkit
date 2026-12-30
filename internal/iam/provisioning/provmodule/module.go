@@ -7,6 +7,7 @@ import (
 	"github.com/Abraxas-365/iamkit/internal/iam/provisioning/adapters/provhttp"
 	"github.com/Abraxas-365/iamkit/internal/iam/provisioning/adapters/provpg"
 	"github.com/Abraxas-365/iamkit/internal/iam/provisioning/provsvc"
+	"github.com/Abraxas-365/iamkit/internal/iam/user"
 	"github.com/gofiber/fiber/v2"
 	"github.com/jmoiron/sqlx"
 )
@@ -16,6 +17,10 @@ type Deps struct {
 	ActorID func(*fiber.Ctx) string
 	// Quota enforces the users limit on SCIM creates (nil: none).
 	Quota provisioning.Quota
+	// Schemas reads the user schema and Validator checks the profile values
+	// directories send against it (nil: no profile sync).
+	Schemas   provisioning.Schemas
+	Validator user.SchemaValidator
 }
 type Module struct {
 	Commands        provisioning.Commands
@@ -29,13 +34,16 @@ type Module struct {
 }
 
 func New(deps Deps) Module {
-	repository := provpg.New(deps.DB)
+	repository := provpg.New(deps.DB, deps.Validator)
 	service := provsvc.New(repository, cryptox.Generator{})
 	if deps.Quota != nil {
 		service.SetQuota(deps.Quota)
 	}
 	groups := provsvc.NewGroups(repository)
 	control := provsvc.NewControl(repository, cryptox.Generator{})
+	if deps.Schemas != nil {
+		control.SetSchemas(deps.Schemas)
+	}
 	return Module{
 		Commands: service, Queries: service,
 		GroupCommands: groups, GroupQueries: groups,

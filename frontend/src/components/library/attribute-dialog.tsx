@@ -53,9 +53,12 @@ export function AttributeDialog({ initial, taken, submit, onClose }: { initial: 
       </div>}
       <RadioCards name="self" label={t('Who can use it')} value={draft.self} disabled={busy} onChange={self => set({ self: self as SelfAccess })} options={[
         { value: '', label: t('Operators only'), description: t('The user never sees it.') },
-        { value: 'read', label: t('The user sees it'), description: t('Only operators change it.') },
+        { value: 'read', label: t('The user sees it'), description: draft.idp ? t('Operators and identity providers change it.') : t('Only operators change it.') },
         { value: 'write', label: t('The user edits it'), description: t('Also accepted at sign-up.') },
       ]} />
+      <SwitchField label={t('Filled by identity providers')} checked={draft.idp} disabled={busy} onCheckedChange={idp => set({ idp })}
+        hint={t('Organizations can map it to an attribute of their single sign-on or directory. Nothing is filled until a connection maps it.')} />
+      <div role="status">{draft.idp && <p className="flex gap-2 rounded-lg border border-warning/30 bg-warning/5 p-3 text-sm text-warning"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />{t('Each organization\'s administrators then decide its value for their own users. Never use it to decide access to other organizations\' data.')}</p>}</div>
       <SwitchField label={t('Required')} checked={draft.required} disabled={busy} onCheckedChange={required => set({ required })}
         hint={draft.self === 'write' ? t('Accounts can still be created without a profile; your application is told what is missing so it can ask the user.') : t('Accounts can still be created without a profile; only an operator can fill this in.')} />
       <div className="space-y-1.5">

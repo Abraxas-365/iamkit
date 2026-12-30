@@ -3,6 +3,7 @@ package provisioning
 import (
 	"context"
 
+	"github.com/Abraxas-365/iamkit/internal/iam/user"
 	"github.com/Abraxas-365/iamkit/internal/identity"
 	"github.com/Abraxas-365/iamkit/internal/query"
 )
@@ -59,6 +60,9 @@ type ControlCommands interface {
 	// organization (404 otherwise).
 	RevokeOrganization(ctx context.Context, m Mutation, organization identity.OrganizationID, credential identity.CredentialID) error
 	Link(ctx context.Context, m Mutation, input Link) error
+	// SetProfileMapping replaces a connection's profile mapping. With an
+	// organization, another organization's connection is NotFound.
+	SetProfileMapping(ctx context.Context, m Mutation, organization identity.OrganizationID, connection identity.ConnectionID, input MappingInput) error
 }
 type ControlQueries interface {
 	Credentials(ctx context.Context, environment identity.EnvironmentID) ([]CredentialView, error)
@@ -71,11 +75,18 @@ type ControlRepository interface {
 	RevokeCredential(ctx context.Context, m Mutation, credential identity.CredentialID) error
 	RevokeOrganizationCredential(ctx context.Context, m Mutation, organization identity.OrganizationID, credential identity.CredentialID) error
 	Link(ctx context.Context, m Mutation, input Link) error
+	SetProfileMapping(ctx context.Context, m Mutation, organization identity.OrganizationID, connection identity.ConnectionID, mapping user.AttributeMapping) error
 	Credentials(ctx context.Context, environment identity.EnvironmentID) ([]CredentialView, error)
 	OrganizationCredentials(ctx context.Context, environment identity.EnvironmentID, organization identity.OrganizationID, page query.Pagination) (query.Paginated[CredentialView], error)
 }
 type Generator interface {
 	Generate(prefix string) (string, []byte, error)
+}
+
+// Schemas reads the environment's user schema (user.Queries), which says
+// which profile attributes a connection may map.
+type Schemas interface {
+	Schema(ctx context.Context, environment identity.EnvironmentID) (user.Schema, error)
 }
 
 // Quota admits a creation within the environment's limits (usage.Commands):

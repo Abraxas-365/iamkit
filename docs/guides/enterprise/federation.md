@@ -152,6 +152,50 @@ clears them; changes are audited in the `connection.updated` event
 provider's groups in `identity.groups` (read-only). Organization
 administrators manage the same list from the [portal](../organizations/organization-administration.md).
 
+### Profile attributes
+
+An organization connection can also fill attributes of the user's
+[profile](../organizations/user-profiles.md#attributes-from-identity-providers),
+such as the department. `profile_mapping` names, for each profile attribute, the
+provider's attribute it is read from:
+
+```bash
+iam federation update $CONN --map-attribute department=departmentNumber --map-attribute title=title
+```
+
+Only attributes the [user schema](../organizations/user-profiles.md#profile-attributes-and-the-user-schema)
+marks `"x-iamkit-idp": true` can be mapped (400 otherwise), so nothing is filled
+until an operator opens an attribute. What to write as the source:
+
+| Provider | Source |
+| --- | --- |
+| SAML | An attribute's `Name` or `FriendlyName` |
+| LDAP | An attribute name (not an OID); attributes that hold credentials are refused |
+| `oidc`, `google`, `microsoft`, `gitlab` | A claim of the ID token |
+| `oauth2` | A dotted path in the user info JSON, such as `data.department` |
+| `github`, `github_enterprise`, `apple` | None: they take no mapping |
+
+At **every** sign-in through the connection, in the same transaction, IAMKit
+stores the mapped values:
+
+- The provider's text is converted to the attribute's type (`"42"` for an
+  integer, `"true"` for a boolean, one value for a list).
+- A mapped attribute the provider does not send, or sends with a value the
+  schema refuses, is **cleared**, so nobody keeps the department they left. A
+  refused value never blocks the sign-in; the event names it in `data.skipped`,
+  at every sign-in until it is fixed.
+- Only the connection of the user's **home organization**, where they must be an
+  active member, writes the profile. Signing in to another organization leaves
+  it alone.
+- For a user that a [SCIM directory](scim-provisioning.md#profile-attributes) of
+  the same organization provisioned, the directory decides the attributes it
+  maps and SSO does not, while the directory has a live token.
+
+A change emits `user.profile_synced` with attribute names, never values. On
+update, omitting `profile_mapping` keeps it and `{}` clears it; clearing keeps
+the values already stored. Organization administrators manage the mapping from
+the [portal](../organizations/organization-administration.md).
+
 ### Linking members by email
 
 `"link_email": true` on an organization connection links, without JIT, an

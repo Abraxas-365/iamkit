@@ -17,7 +17,7 @@ import { rich, t } from '@/lib/i18n'
 /** GET/PUT /user-schema (user.Schema; PUT adds non_conforming). */
 export interface UserSchema { schema: Record<string, unknown>; version: number; updated_at?: string; non_conforming?: number }
 
-interface Property { name: string; type: string; self: string; claim: string; required: boolean }
+interface Property { name: string; type: string; self: string; claim: string; idp: boolean; required: boolean }
 
 /** properties lists the schema's top-level properties and annotations. */
 export function properties(schema: Record<string, unknown>): Property[] {
@@ -28,6 +28,7 @@ export function properties(schema: Record<string, unknown>): Property[] {
     type: Array.isArray(p?.type) ? (p.type as string[]).join(' | ') : String(p?.type ?? (p?.$ref ? 'ref' : 'any')),
     self: String(p?.['x-iamkit-self'] ?? ''),
     claim: String(p?.['x-iamkit-claim'] ?? ''),
+    idp: p?.['x-iamkit-idp'] === true,
     required: required.includes(name),
   }))
 }
@@ -80,7 +81,7 @@ export default function UserSchemaPage() {
           <div className="overflow-x-auto rounded-lg border"><table className="w-full text-sm">
             <thead className="bg-muted/50 text-left text-xs text-muted-foreground"><tr><th className="px-3 py-2 font-medium">{t('Property')}</th><th className="px-3 py-2 font-medium">{t('Type')}</th><th className="px-3 py-2 font-medium">{t('Self-service')}</th><th className="px-3 py-2 font-medium">{t('Token claim')}</th>{canWrite && <th className="px-3 py-2"><span className="sr-only">{t('Actions')}</span></th>}</tr></thead>
             <tbody className="divide-y">{properties(schema.schema).map(p => <tr key={p.name}>
-              <td className="px-3 py-2 font-mono text-xs">{p.name}{p.required && <Badge variant="secondary" className="ml-2">{t('required')}</Badge>}</td>
+              <td className="px-3 py-2 font-mono text-xs">{p.name}{p.required && <Badge variant="secondary" className="ml-2">{t('required')}</Badge>}{p.idp && <Badge variant="secondary" className="ml-2">{t('from identity providers')}</Badge>}</td>
               <td className="px-3 py-2 font-mono text-xs text-muted-foreground">{p.type}</td>
               <td className="px-3 py-2">{p.self === 'write' ? t('Read & write') : p.self === 'read' ? t('Read') : <span className="text-muted-foreground">{t('Hidden')}</span>}</td>
               <td className="px-3 py-2 font-mono text-xs">{p.claim || <span className="font-sans text-muted-foreground">—</span>}{p.claim && p.self === 'write' && <Badge variant="secondary" className="ml-2 bg-warning/10 font-sans text-warning">{t('set by the user')}</Badge>}</td>
@@ -99,7 +100,7 @@ export default function UserSchemaPage() {
       </DetailSection>}
     </>}
     {editing && <JSONDialog title={schema ? t('Edit user schema') : t('Create user schema')} label={t('Schema')}
-      description={t('Type "object" at the top. Annotate properties with "x-iamkit-self": "read" | "write" and "x-iamkit-claim": "<claim>". Remote $ref are refused.')}
+      description={t('Type "object" at the top. Annotate properties with "x-iamkit-self": "read" | "write", "x-iamkit-claim": "<claim>" and "x-iamkit-idp": true. Remote $ref are refused.')}
       value={schema?.schema ?? example} success="" onClose={() => setEditing(false)} submit={save} />}
     {attribute && <AttributeDialog initial={attribute} taken={name => !!schema && hasAttribute(schema.schema, name)} onClose={() => setAttribute(null)} submit={next => save(saveAttribute(schema?.schema ?? null, next))} />}
     {dropping && schema && <ConfirmDialog title={t('Delete {{removing}}?', { removing: dropping })} confirmLabel={t('Delete')} onClose={() => setDropping('')}

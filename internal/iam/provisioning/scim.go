@@ -1,9 +1,11 @@
 package provisioning
 
 import (
+	"encoding/json"
 	"errors"
 	"time"
 
+	"github.com/Abraxas-365/iamkit/internal/iam/user"
 	"github.com/Abraxas-365/iamkit/internal/identity"
 )
 
@@ -15,6 +17,9 @@ type Principal struct {
 	// MapPhone maps SCIM phoneNumbers[type eq "mobile"] to the user's phone
 	// (the connection's map_phone opt-in).
 	MapPhone bool
+	// ProfileMapping is the connection's mapping of SCIM attributes to the
+	// profile attributes the user schema marks x-iamkit-idp.
+	ProfileMapping user.AttributeMapping
 }
 
 // Anchor provenance of a provisioned identity's externalId.
@@ -49,6 +54,10 @@ type User struct {
 	Modified time.Time `db:"updated_at"`
 	// Version increases on every change; used for optimistic concurrency.
 	Version int64 `db:"version"`
+	// Attributes are the values of Principal.ProfileMapping by profile
+	// attribute: on a write what the directory sent (null clears), on a read
+	// what is stored, and only when the organization is the user's home one.
+	Attributes map[string]json.RawMessage `db:"-"`
 }
 
 // Update carries SCIM changes. Nil pointers leave the field untouched.
@@ -62,6 +71,9 @@ type Update struct {
 	// Phone sets the mobile number ("" clears it); ignored without
 	// Principal.MapPhone. A number that is not E.164 is ignored.
 	Phone *string
+	// Attributes sets mapped profile attributes (null clears one); those
+	// not in it stay.
+	Attributes map[string]json.RawMessage
 	// IfVersion makes the update conditional on the identity's current
 	// version (read-modify-write PATCH); a mismatch fails with ErrStale.
 	IfVersion *int64

@@ -13,6 +13,7 @@ import { SearchSelect, type SearchItem } from '@/components/ui/search-select'
 import { ConfirmDialog, DataTable, FormDialog, ID, PageHeader, Status, type Field } from '@/components/library/patterns'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { providerLabel, oauth2Options, samlOptions, ldapOptions, oidcGroupProviders, mappingRows, GroupMappingEditor, groupSource, loginClientOption, loginClientSource, type GroupMappingRow } from './federation-connection-form'
+import { mapsProfile, ProfileMappingDialog, ProfileMappingTable, schemaAttributes, type ProfileMapping } from '@/components/library/profile-mapping'
 import { formatDateTime, t } from '@/lib/i18n'
 
 export interface ConnectionDetail {
@@ -32,6 +33,7 @@ export interface ConnectionDetail {
   signup?: boolean; link_email?: boolean; signup_organization_id?: string | null; signup_group_id?: string | null
   update_profile?: boolean; callback_url?: string; created_at: string
   group_mappings?: GroupMappingRow[]
+  profile_mapping?: ProfileMapping
 }
 interface ExternalIdentity {
   connection_id: string; subject: string
@@ -71,6 +73,7 @@ export default function FederationDetailPage() {
   const [version, setVersion] = useState(0)
   const [enabling, setEnabling] = useState(false)
   const [mapping, setMapping] = useState(false)
+  const [profiling, setProfiling] = useState(false)
 
   useEffect(() => {
     if (!environment || !connectionId) return
@@ -180,6 +183,17 @@ export default function FederationDetailPage() {
         rows={(conn.group_mappings ?? []).map(m => [<span className="break-all font-mono text-xs">{m.value}</span>, <ID value={m.group_id} />])} />
     </div>}
 
+    {conn.organization_id && mapsProfile(conn.provider ?? 'oidc') && <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h2 className="font-mono text-lg font-semibold">{t('Profile attributes')}</h2>
+          <p className="text-sm text-muted-foreground">{t('Filled from the identity provider at every sign-in, for users whose home organization this is.')}</p>
+        </div>
+        {canWrite && conn.active && <Button variant="outline" onClick={() => setProfiling(true)}><Pencil className="size-4" /> {t('Map profile attributes')}</Button>}
+      </div>
+      <ProfileMappingTable mapping={conn.profile_mapping ?? {}} />
+    </div>}
+
     {/* Linked identities */}
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -237,6 +251,9 @@ export default function FederationDetailPage() {
     />}
 
     {mapping && conn.organization_id && <GroupMappingDialog base={base} conn={conn} onClose={() => setMapping(false)} onSaved={() => { setMapping(false); setVersion(v => v + 1) }} />}
+
+    {profiling && <ProfileMappingDialog name={conn.name} provider={conn.provider ?? 'oidc'} mapping={conn.profile_mapping ?? {}} attributes={schemaAttributes(environment!)} emptyHint={t('No attribute of the user schema is filled by identity providers. Turn that on for the ones you want in User schema.')} onClose={() => setProfiling(false)}
+      save={async profile_mapping => { await api.patch(`${base}/federation-connections/${conn.id}`, { profile_mapping }); setVersion(v => v + 1) }} />}
 
     {/* Unlink confirm */}
     {unlinking && (

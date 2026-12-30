@@ -64,3 +64,37 @@ func (s *Service) RevokeDirectory(ctx context.Context, p orgadmin.Principal, cre
 	}
 	return s.d.Directories.RevokeOrganization(ctx, provisioningMutation(p), p.Organization, credential)
 }
+
+func (s *Service) SetDirectoryMapping(ctx context.Context, p orgadmin.Principal, connection identity.ConnectionID, input provisioning.MappingInput) error {
+	if err := p.Require(authorization.PermOrgSSOWrite); err != nil {
+		return err
+	}
+	input.ProfileMapping = input.ProfileMapping.Normalized()
+	if err := input.Validate(); err != nil {
+		return err
+	}
+	return s.d.Directories.SetProfileMapping(ctx, provisioningMutation(p), p.Organization, connection, input)
+}
+
+func (s *Service) ProfileAttributes(ctx context.Context, p orgadmin.Principal) (orgadmin.ProfileAttributes, error) {
+	out := orgadmin.ProfileAttributes{Items: []orgadmin.ProfileAttribute{}}
+	if err := p.Require(authorization.PermOrgRead); err != nil {
+		return out, err
+	}
+	schema, err := s.d.UserQueries.Schema(ctx, p.Environment)
+	if err != nil {
+		return out, err
+	}
+	properties, err := schema.IdPProperties()
+	if err != nil {
+		return out, err
+	}
+	for _, property := range properties {
+		types := property.Types
+		if types == nil {
+			types = []string{}
+		}
+		out.Items = append(out.Items, orgadmin.ProfileAttribute{Name: property.Name, Title: property.Title, Description: property.Description, Types: types})
+	}
+	return out, nil
+}

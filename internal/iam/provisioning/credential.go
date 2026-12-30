@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Abraxas-365/iamkit/internal/errx"
+	"github.com/Abraxas-365/iamkit/internal/iam/user"
 	"github.com/Abraxas-365/iamkit/internal/identity"
 )
 
@@ -25,6 +26,26 @@ type CredentialInput struct {
 	// number. Off by default so existing directories never clear numbers
 	// users set; nil keeps the current setting.
 	MapPhone *bool `json:"map_phone,omitempty"`
+	// ProfileMapping names, by profile attribute the user schema marks
+	// x-iamkit-idp, the SCIM attribute that fills it. It applies to the
+	// connection; nil keeps the current mapping.
+	ProfileMapping user.AttributeMapping `json:"profile_mapping,omitempty"`
+}
+
+// MappingInput replaces a connection's profile mapping; {} clears it (values
+// already synced stay).
+type MappingInput struct {
+	ProfileMapping user.AttributeMapping `json:"profile_mapping"`
+}
+
+func (i MappingInput) Validate() error {
+	if i.ProfileMapping == nil {
+		return errx.Validation("profile_mapping is required; send {} to clear it")
+	}
+	if err := i.ProfileMapping.Validate(); err != nil {
+		return err
+	}
+	return ValidateProfileMapping(i.ProfileMapping)
 }
 
 // Adoption scopes for AdoptExistingMembers.
@@ -43,7 +64,10 @@ func (c CredentialInput) Validate() error {
 	if c.AdoptScope != nil && *c.AdoptScope != AdoptAny && *c.AdoptScope != AdoptVerifiedDomains {
 		return errx.Validation("adopt_scope must be \"any\" or \"verified_domains\"")
 	}
-	return nil
+	if err := c.ProfileMapping.Validate(); err != nil {
+		return err
+	}
+	return ValidateProfileMapping(c.ProfileMapping)
 }
 
 type Credential struct {
@@ -90,4 +114,6 @@ type CredentialView struct {
 	Adopt            bool                  `json:"adopt_existing_members"`
 	AdoptScope       string                `json:"adopt_scope"`
 	MapPhone         bool                  `json:"map_phone"`
+	// ProfileMapping is the connection's: profile attribute → SCIM attribute.
+	ProfileMapping user.AttributeMapping `json:"profile_mapping"`
 }

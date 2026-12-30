@@ -4,6 +4,31 @@ Changes that can affect existing deployments, newest first. Each entry lists
 its **incompatible changes** first: what behaved differently before, and what
 to do about it.
 
+## Unreleased — Profile attributes from identity providers
+
+### Added
+
+- An organization's single sign-on and SCIM connections can fill attributes of
+  the user profile, such as the department. An operator marks the attribute
+  `"x-iamkit-idp": true` in the user schema and the connection's
+  `profile_mapping` names its source; nothing is filled until both are done.
+  Only the user's home organization writes, and an attribute the provider stops
+  sending is cleared.
+- `PUT …/provisioning-connections/:connection/profile-mapping` for SCIM, the
+  same for organization administrators
+  (`…/admin/directory-connections/:connection/profile-mapping`) with
+  `GET …/admin/profile-attributes`, console and portal screens,
+  `iam federation create|update --map-attribute`, and `ProfileMapping` in the
+  Go SDK.
+- Events `user.profile_synced` (attribute names, never values) and
+  `provisioning_connection.updated`.
+
+### Upgrade
+
+- Migration 034 adds `profile_mapping` to `federation_connections` and
+  `provisioning_connections`. A user schema that already carried an
+  `x-iamkit-idp` key for something else must rename it.
+
 ## Unreleased — Language of each user
 
 ### Added

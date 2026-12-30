@@ -108,7 +108,7 @@ func fedGetCmd() *cobra.Command {
 
 func fedCreateCmd() *cobra.Command {
 	var name, provider, issuer, clientID, secretEnv, secretFile, tenant, team, key, org, signupOrg, signupGroup, baseURL string
-	var tenants, domains, mappingFlags []string
+	var tenants, domains, mappingFlags, profileFlags []string
 	var groupsClaim string
 	var linkEmail, updateProfile, draft bool
 	var o oauth2Flags
@@ -160,6 +160,9 @@ func fedCreateCmd() *cobra.Command {
 				if err := addMappings(body, mappingFlags); err != nil {
 					return err
 				}
+				if err := addProfileMapping(body, profileFlags); err != nil {
+					return err
+				}
 				data, err := mustClient(cmd).post(envPath()+"/federation-connections", body)
 				if err != nil {
 					return err
@@ -196,6 +199,9 @@ func fedCreateCmd() *cobra.Command {
 					body["update_profile"] = true
 				}
 				if err := addMappings(body, mappingFlags); err != nil {
+					return err
+				}
+				if err := addProfileMapping(body, profileFlags); err != nil {
 					return err
 				}
 				c := mustClient(cmd)
@@ -286,6 +292,9 @@ func fedCreateCmd() *cobra.Command {
 			if err := addMappings(body, mappingFlags); err != nil {
 				return err
 			}
+			if err := addProfileMapping(body, profileFlags); err != nil {
+				return err
+			}
 			c := mustClient(cmd)
 			p := newPrinter()
 			data, err := c.post(envPath()+"/federation-connections", body)
@@ -314,6 +323,7 @@ func fedCreateCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&updateProfile, "update-profile", false, "Refresh linked users' name and passwordless email from the provider at sign-in")
 	cmd.Flags().StringVar(&baseURL, "base-url", "", "GitLab self-managed or GitHub Enterprise Server URL")
 	cmd.Flags().StringArrayVar(&mappingFlags, "group-mapping", nil, "Organization connections: map an IdP group value to a group of the organization, VALUE=GROUP_UUID (repeatable)")
+	cmd.Flags().StringArrayVar(&profileFlags, "map-attribute", nil, "Organization connections: fill a profile attribute the user schema marks x-iamkit-idp, ATTRIBUTE=PROVIDER_ATTRIBUTE (repeatable)")
 	cmd.Flags().StringVar(&groupsClaim, "groups-claim", "", "OIDC (oidc, google, microsoft, gitlab): ID token claim with the user's groups (default groups)")
 	cmd.Flags().BoolVar(&draft, "draft", false, "SAML: create an inactive draft without metadata and print the SP values (ACS URL, entity ID, metadata URL) to configure the identity provider; then `iam federation update` with the metadata and `iam federation enable`")
 	o.register(cmd)
@@ -321,6 +331,24 @@ func fedCreateCmd() *cobra.Command {
 	lf.register(cmd)
 	cmd.MarkFlagRequired("name")
 	return cmd
+}
+
+// addProfileMapping sets profile_mapping on body from repeated
+// --map-attribute ATTRIBUTE=PROVIDER_ATTRIBUTE flags.
+func addProfileMapping(body map[string]any, values []string) error {
+	if len(values) == 0 {
+		return nil
+	}
+	mapping := map[string]string{}
+	for _, v := range values {
+		name, source, ok := strings.Cut(v, "=")
+		if !ok || name == "" || source == "" {
+			return fmt.Errorf("--map-attribute %q must be ATTRIBUTE=PROVIDER_ATTRIBUTE", v)
+		}
+		mapping[name] = source
+	}
+	body["profile_mapping"] = mapping
+	return nil
 }
 
 // addMappings sets group_mappings on body when --group-mapping was given.
@@ -553,7 +581,8 @@ func fedUpdateCmd() *cobra.Command {
 	var jit, linkEmail, updateProfile, signup bool
 	var enforcement, groupsClaim string
 	var mappingFlags []string
-	var clearMappings bool
+	var clearMappings, clearProfile bool
+	var profileFlags []string
 	var sf samlFlags
 	var lf ldapFlags
 	cmd := &cobra.Command{
@@ -564,6 +593,7 @@ func fedUpdateCmd() *cobra.Command {
   iam federation update CONN_ID --client-secret-file new-secret.txt
   iam federation update CONN_ID --group-mapping "Engineering=GROUP_UUID" --group-mapping "Admins=OTHER_GROUP_UUID"
   iam federation update CONN_ID --clear-group-mappings
+  iam federation update CONN_ID --map-attribute department=departmentNumber --map-attribute title=title
   iam federation update SAML_CONN_ID --metadata-url https://acme.okta.com/app/ID/sso/saml/metadata
   iam federation update LDAP_CONN_ID --ldap-url ldaps://dc1.acme.com --bind-dn "CN=iam,DC=acme,DC=com" \
     --user-base-dn "OU=People,DC=acme,DC=com" --user-filter "(sAMAccountName={username})"
@@ -572,7 +602,8 @@ SAML and LDAP options replace the stored ones as a whole: pass the metadata
 source (SAML) or directory URL and base DN (LDAP) again with any change (a
 metadata URL is refetched; an LDAP host and base DN cannot change). Likewise
 --groups-claim and --claim-groups replace an OIDC or OAuth 2.0 connection's
-options as a whole. --group-mapping replaces the whole list of group mappings.`,
+options as a whole. --group-mapping replaces the whole list of group mappings,
+and --map-attribute the whole profile mapping.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			body := map[string]any{}
@@ -602,6 +633,14 @@ options as a whole. --group-mapping replaces the whole list of group mappings.`,
 			if clearMappings {
 				body["group_mappings"] = []map[string]string{}
 			} else if err := addMappings(body, mappingFlags); err != nil {
+				return err
+			}
+			if clearProfile && len(profileFlags) > 0 {
+				return fmt.Errorf("--map-attribute and --clear-attributes exclude each other")
+			}
+			if clearProfile {
+				body["profile_mapping"] = map[string]string{}
+			} else if err := addProfileMapping(body, profileFlags); err != nil {
 				return err
 			}
 			if lf.set() {
@@ -643,6 +682,8 @@ options as a whole. --group-mapping replaces the whole list of group mappings.`,
 	cmd.Flags().StringVar(&enforcement, "enforcement", "", "optional or enforced (organization connections)")
 	cmd.Flags().StringArrayVar(&mappingFlags, "group-mapping", nil, "Replace the group mappings: VALUE=GROUP_UUID (repeatable)")
 	cmd.Flags().BoolVar(&clearMappings, "clear-group-mappings", false, "Remove every group mapping")
+	cmd.Flags().StringArrayVar(&profileFlags, "map-attribute", nil, "Replace the profile mapping: ATTRIBUTE=PROVIDER_ATTRIBUTE (repeatable); the user schema must mark the attribute x-iamkit-idp")
+	cmd.Flags().BoolVar(&clearProfile, "clear-attributes", false, "Remove the profile mapping; values already stored stay")
 	cmd.Flags().StringVar(&groupsClaim, "groups-claim", "", "OIDC: ID token claim with the user's groups; replaces the connection's options")
 	sf.register(cmd)
 	lf.register(cmd)

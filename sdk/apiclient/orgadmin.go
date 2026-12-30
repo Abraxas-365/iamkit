@@ -196,6 +196,10 @@ type OrgConnection struct {
 	Active        bool           `json:"active,omitempty"`
 	LinkEmail     bool           `json:"link_email,omitempty"`
 	UpdateProfile bool           `json:"update_profile,omitempty"`
+	// ProfileMapping names, by profile attribute, the provider's attribute
+	// that fills it at every sign-in; only attributes the user schema marks
+	// "x-iamkit-idp": true.
+	ProfileMapping map[string]string `json:"profile_mapping,omitempty"`
 }
 
 // OrgEvent is an audit event of the organization. ActorKind is operator,

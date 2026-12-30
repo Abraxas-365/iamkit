@@ -95,7 +95,9 @@ Organization})` (the resource's allowlists, read from
 Metadata and profiles: `UserMetadata`, `SetUserMetadata`, `DeleteUserMetadata`,
 `OrganizationMetadata`, `SetOrganizationMetadata`, `DeleteOrganizationMetadata`,
 `UpdateUserProfile` (merge patch), `UserSchema`, `SaveUserSchema` (answers
-`NonConforming`) and `DeleteUserSchema`; `User.Profile` (also on `apiclient`;
+`NonConforming`) and `DeleteUserSchema`; `ProfileMapping` on `Federation`,
+`FederationPatch` and `CreateCredential`, and `SetDirectoryMapping` for a SCIM
+connection; `User.Profile` (also on `apiclient`;
 see [metadata and profiles](../../guides/organizations/user-profiles.md)).
 Passwords: `PasswordPolicy`, `SetPasswordPolicy` (replaces the whole policy),
 `DeletePasswordPolicy` and `UnlockUser` (also on `apiclient`, with

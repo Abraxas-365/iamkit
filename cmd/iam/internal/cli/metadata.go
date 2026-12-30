@@ -127,6 +127,9 @@ object). Property annotations:
                                       /identity/v1/me/profile
   "x-iamkit-claim": "<name>"          released in ID tokens and UserInfo
                                       with the profile scope
+  "x-iamkit-idp": true                organization connections and SCIM
+                                      directories may fill it (see
+                                      federation create --map-attribute)
 Remote $ref are refused. Saving never rewrites profiles; it reports how many
 do not conform (they must conform on their next write).`,
 	}

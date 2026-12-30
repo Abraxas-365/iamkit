@@ -12,6 +12,7 @@ import (
 	"github.com/Abraxas-365/iamkit/internal/iam/authentication"
 	"github.com/Abraxas-365/iamkit/internal/iam/federation"
 	"github.com/Abraxas-365/iamkit/internal/iam/usage"
+	"github.com/Abraxas-365/iamkit/internal/iam/user"
 	"github.com/Abraxas-365/iamkit/internal/identity"
 	"github.com/Abraxas-365/iamkit/internal/query"
 )
@@ -28,6 +29,7 @@ type Service struct {
 	issuer     string
 	actions    federation.Actions
 	quota      federation.Quota
+	schemas    federation.Schemas
 }
 
 // SetActions runs the environment's federation hooks.
@@ -42,6 +44,27 @@ func (s *Service) SetLogout(p federation.LogoutProtocol, r federation.LogoutRepo
 // SetQuota enforces the environment's users limit on first sign-ins that
 // create accounts.
 func (s *Service) SetQuota(q federation.Quota) { s.quota = q }
+
+// SetSchemas lets organization connections map provider attributes to the
+// profile attributes the user schema marks; without it none can.
+func (s *Service) SetSchemas(schemas federation.Schemas) { s.schemas = schemas }
+
+// mappable checks a new profile mapping against the user schema. A stored
+// mapping is not checked again, so changing the schema never blocks other
+// edits of the connection: what it no longer marks is not synced.
+func (s *Service) mappable(ctx context.Context, environment identity.EnvironmentID, m user.AttributeMapping) error {
+	if len(m) == 0 {
+		return nil
+	}
+	var schema user.Schema
+	if s.schemas != nil {
+		var err error
+		if schema, err = s.schemas.Schema(ctx, environment); err != nil {
+			return err
+		}
+	}
+	return schema.CheckMapped(m)
+}
 
 func New(r federation.Repository, p federation.Provider, directory federation.Directory, cipher federation.Cipher, secrets federation.Secrets, sessions federation.Sessions, issuer string) *Service {
 	return &Service{repository: r, provider: p, directory: directory, cipher: cipher, secrets: secrets, sessions: sessions, issuer: issuer}
@@ -58,6 +81,9 @@ func (s *Service) Create(ctx context.Context, m federation.Mutation, input feder
 		return identity.ConnectionID{}, err
 	}
 	if err := s.check(ctx, c); err != nil {
+		return identity.ConnectionID{}, err
+	}
+	if err := s.mappable(ctx, c.Environment, c.ProfileMapping); err != nil {
 		return identity.ConnectionID{}, err
 	}
 	if c.SecretEnv != "" && !s.provider.Approved(c) {
@@ -147,6 +173,11 @@ func (s *Service) Update(ctx context.Context, m federation.Mutation, id identity
 	}
 	if err = s.check(ctx, c); err != nil {
 		return err
+	}
+	if input.ProfileMapping != nil {
+		if err = s.mappable(ctx, c.Environment, c.ProfileMapping); err != nil {
+			return err
+		}
 	}
 	if input.ClientSecret != nil {
 		if c.Sealed, err = s.cipher.Seal([]byte(*input.ClientSecret)); err != nil {
@@ -585,7 +616,7 @@ func (s *Service) account(ctx context.Context, connection federation.Connection,
 			return nil, federation.Account{}, err
 		}
 	}
-	tx, user, err := s.repository.LinkedUser(ctx, connection.Environment, connection.ID, claims.Subject, claims.Groups)
+	tx, user, err := s.repository.LinkedUser(ctx, connection, claims)
 	if err != nil || tx != nil {
 		return tx, user, err
 	}
@@ -595,7 +626,7 @@ func (s *Service) account(ctx context.Context, connection federation.Connection,
 	if err = s.join(ctx, connection, claims); err != nil {
 		return nil, federation.Account{}, err
 	}
-	if tx, user, err = s.repository.LinkedUser(ctx, connection.Environment, connection.ID, claims.Subject, claims.Groups); err != nil {
+	if tx, user, err = s.repository.LinkedUser(ctx, connection, claims); err != nil {
 		return nil, federation.Account{}, err
 	}
 	if tx == nil {

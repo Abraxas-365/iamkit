@@ -124,7 +124,11 @@ func (d Directory) Authenticate(ctx context.Context, c federation.Connection, em
 	filter = strings.NewReplacer("{email}", ldap.EscapeFilter(email), "{username}", ldap.EscapeFilter(local)).Replace(filter)
 	subject, mail, name := attributes(o.Attributes)
 	groups := groupAttribute(o.Attributes)
-	request := ldap.NewSearchRequest(o.UserBaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 2, int(Timeout.Seconds()), false, filter, slices.Concat(subject, mail, name, []string{groups}), nil)
+	mapped := make([]string, 0, len(c.ProfileMapping))
+	for _, name := range c.ProfileMapping.Names() {
+		mapped = append(mapped, c.ProfileMapping[name])
+	}
+	request := ldap.NewSearchRequest(o.UserBaseDN, ldap.ScopeWholeSubtree, ldap.NeverDerefAliases, 2, int(Timeout.Seconds()), false, filter, requested(subject, mail, name, []string{groups}, mapped), nil)
 	result, err := conn.Search(request)
 	if ldap.IsErrorWithCode(err, ldap.LDAPResultSizeLimitExceeded) || ldap.IsErrorWithCode(err, ldap.LDAPResultNoSuchObject) {
 		// Ambiguous (several entries) or no base: nobody to bind as.
@@ -145,7 +149,20 @@ func (d Directory) Authenticate(ctx context.Context, c federation.Connection, em
 	}
 	out = claims(entry, subject, mail, name, email)
 	out.Groups = federation.CleanGroups(entry.GetEqualFoldAttributeValues(groups))
+	out.Attributes = c.ProfileMapping.Values(func(attribute string) any { return entry.GetEqualFoldAttributeValues(attribute) })
 	return out, nil
+}
+
+// requested lists the attributes to ask the directory for, each once: some
+// directories refuse a repeated one.
+func requested(lists ...[]string) []string {
+	var out []string
+	for _, name := range slices.Concat(lists...) {
+		if !slices.ContainsFunc(out, func(have string) bool { return strings.EqualFold(have, name) }) {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 func (d Directory) dial(ctx context.Context, address string) (net.Conn, error) {

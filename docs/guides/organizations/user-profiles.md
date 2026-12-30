@@ -66,12 +66,13 @@ draft accepted) per environment to check every profile write:
 - Every save bumps `version` and is audited `user.schema_updated`; deleting
   the schema (`user.schema_deleted`) stops checking and releasing claims.
 
-Top-level properties may carry two annotations:
+Top-level properties may carry three annotations:
 
 | Annotation | Values | Effect |
 | --- | --- | --- |
 | `x-iamkit-self` | `read`, `write` | The user sees (`read`) or also changes (`write`) the attribute through `/identity/v1/me/profile`. Unannotated attributes stay operator-only |
 | `x-iamkit-claim` | a claim name | The attribute is released under that name in OIDC ID tokens and UserInfo when the `profile` scope was granted, and in [member lists](#profile-claims-in-member-lists). Names are unique and cannot reuse a standard or IAMKit claim (`sub`, `email`, `permissions`, `organization_id`…) |
+| `x-iamkit-idp` | `true` | Organizations' single sign-on and SCIM connections may [fill it](#attributes-from-identity-providers). Not together with `x-iamkit-self: write` |
 
 Operators change attributes with `PATCH /users/:id/profile`, a
 [JSON merge patch](https://www.rfc-editor.org/rfc/rfc7396): listed keys are set,
@@ -90,8 +91,48 @@ curl "$BASE/environments/$ENV/users" -d '{"name":"Ada","email":"ada@example.com"
 A `profile` that is sent must match the whole schema (400 otherwise, and no
 user is created). Without one the user is created with an empty profile, even
 when the schema has `required` attributes: sign-up without a profile, single
-sign-on, SCIM and invitations create users that way. Organization
+sign-on, SCIM (before its [mapping](#attributes-from-identity-providers)) and invitations create users that way. Organization
 administrators cannot set it.
+
+## Attributes from identity providers
+
+A customer's identity provider usually knows the department, title or employee
+number already. To keep them in the profile:
+
+1. Mark the attribute in the schema with `"x-iamkit-idp": true` (console:
+   **Filled by identity providers**). This is the switch: without it no
+   connection can write the attribute.
+2. Map it on the organization's connection: by an operator, or by the
+   organization's administrator in the
+   [portal](organization-administration.md#hosted-portal).
+
+```sh
+curl -X PUT "$BASE/environments/$ENV/user-schema" -d '{"schema":{"type":"object","properties":{
+  "department":{"type":"string","x-iamkit-idp":true,"x-iamkit-self":"read","x-iamkit-claim":"department"}}}}'
+iam federation update $CONN --map-attribute department=departmentNumber
+```
+
+[Single sign-on](../enterprise/federation.md#profile-attributes) fills it at
+every sign-in and a [SCIM directory](../enterprise/scim-provisioning.md#profile-attributes)
+when it writes the user. What to expect:
+
+- **Only the home organization writes.** A user who belongs to several
+  organizations has one profile, and only the identity provider of their
+  `home_organization_id` fills it. Users without one are not filled.
+- **The provider's value is the truth.** It replaces the stored one, an
+  operator's edit included, and what the provider stops sending is cleared.
+  Removing the mapping or the annotation stops this and keeps the values.
+- **Values must fit the schema.** They are converted to the attribute's type;
+  one that does not fit is cleared and never blocks a sign-in or a sync. An
+  attribute the directory leaves out can leave a `required` one unset, and rules
+  that combine several attributes (`allOf`, `if`…) are not checked.
+- Each change emits `user.profile_synced` with the attribute names
+  (`data.attributes`, and `data.skipped` for refused values), never the values.
+
+> **Warning.** Marking an attribute lets each customer's IT staff choose its
+> value for their own users. Do not mark one your application uses to decide
+> access across customers, such as a plan or a platform role: use
+> [roles](../authorization/index.md) for that.
 
 ## Profile claims in member lists
 

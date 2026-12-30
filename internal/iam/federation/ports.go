@@ -6,6 +6,7 @@ import (
 
 	"github.com/Abraxas-365/iamkit/internal/iam/action"
 	"github.com/Abraxas-365/iamkit/internal/iam/authentication"
+	"github.com/Abraxas-365/iamkit/internal/iam/user"
 	"github.com/Abraxas-365/iamkit/internal/identity"
 	"github.com/Abraxas-365/iamkit/internal/query"
 )
@@ -159,9 +160,11 @@ type Repository interface {
 	// connection maps (GroupMapping) with the provider's group values:
 	// added to the mapped groups whose value is in groups, removed from the
 	// other mapped ones, never touching other groups. Only an active member
-	// of the connection's organization is reconciled. The changes are
-	// committed with the transaction.
-	LinkedUser(ctx context.Context, environment identity.EnvironmentID, connection identity.ConnectionID, subject string, groups []string) (authentication.Transaction, Account, error)
+	// of the connection's organization is reconciled. When that is the
+	// user's home organization, claims.Attributes then fill the profile
+	// attributes the user schema marks x-iamkit-idp; a value the schema
+	// refuses is skipped. The changes are committed with the transaction.
+	LinkedUser(ctx context.Context, connection Connection, claims Claims) (authentication.Transaction, Account, error)
 	// MissingOperatorGroups returns those of groups that are not
 	// operator-managed groups of the organization.
 	MissingOperatorGroups(ctx context.Context, environment identity.EnvironmentID, organization identity.OrganizationID, groups []identity.GroupID) ([]identity.GroupID, error)
@@ -254,6 +257,12 @@ type Sessions interface {
 // create a user.
 type Actions interface {
 	Run(ctx context.Context, environment identity.EnvironmentID, condition string, build func() action.Input) (action.Result, error)
+}
+
+// Schemas reads the environment's user schema (user.Queries), which says
+// which profile attributes a connection may map.
+type Schemas interface {
+	Schema(ctx context.Context, environment identity.EnvironmentID) (user.Schema, error)
 }
 
 // Quota admits a creation within the environment's limits (usage.Commands):

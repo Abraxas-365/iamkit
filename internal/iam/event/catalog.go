@@ -204,6 +204,7 @@ const (
 
 	ProvisioningCredentialCreated = "provisioning_credential.created"
 	ProvisioningCredentialRevoked = "provisioning_credential.revoked"
+	ProvisioningConnectionUpdated = "provisioning_connection.updated"
 	ProvisioningIdentityLinked    = "provisioning_identity.linked"
 
 	InvitationCreated  = "invitation.created"

@@ -126,7 +126,9 @@ resets, `remove` clears the aliases; `emails[value eq "x"]` and
 `emails[type eq "t"].value` target one alias, and `emails[primary eq true].value`
 renames. Read-only (`id`, `meta`, `schemas`) and unstored attributes
 (`name.givenName`, `title`, `department`, …) are accepted and ignored, so a
-directory's full attribute mapping does not fail the sync. A user always
+directory's full attribute mapping does not fail the sync. A connection that
+[maps them to the profile](../../guides/enterprise/scim-provisioning.md#profile-attributes)
+stores and returns them. A user always
 keeps a name, a state and its primary email: `remove` of `displayName`,
 `name` or `active` is ignored, and `remove` `emails` clears only the aliases. `phoneNumbers` is
 stored only for connections issued with `map_phone: true`: the element of

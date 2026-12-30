@@ -1,8 +1,8 @@
 import { expect, it } from 'vitest'
-import { attributeProblem, KINDS, newAttribute, readAttribute, removeAttribute, saveAttribute } from './user-schema'
+import { attributeProblem, idpAttributes, KINDS, newAttribute, readAttribute, removeAttribute, saveAttribute } from './user-schema'
 
 it.each(KINDS.map(k => k.kind))('reads back a %s attribute as it was saved', kind => {
-  const attribute = { ...newAttribute(), name: 'a', kind, choices: kind === 'choice' ? ['x', 'y'] : [], maxLength: kind === 'text' ? '40' : '', required: true, self: 'read' as const, claim: 'c' }
+  const attribute = { ...newAttribute(), name: 'a', kind, choices: kind === 'choice' ? ['x', 'y'] : [], maxLength: kind === 'text' ? '40' : '', required: true, self: 'read' as const, claim: 'c', idp: true }
   expect(readAttribute(saveAttribute(null, attribute), 'a')).toEqual(attribute)
 })
 
@@ -32,6 +32,14 @@ it('names what to fix before saving', () => {
   const a = { ...newAttribute(), name: 'a' }
   expect(attributeProblem(a, false)).toBe('')
   expect(attributeProblem(a, true)).toContain('already exists')
+  expect(attributeProblem({ ...a, idp: true, self: 'write' }, false)).toContain('identity provider')
+  expect(attributeProblem({ ...a, idp: true, self: 'read' }, false)).toBe('')
   expect(attributeProblem({ ...a, kind: 'choice' }, false)).toContain('allowed value')
   for (const maxLength of ['0', '-1', '1.5', 'ten']) expect(attributeProblem({ ...a, maxLength }, false)).toContain('maximum length')
+})
+
+it('lists the attributes identity providers may fill', () => {
+  expect(idpAttributes({ type: 'object', properties: { b: { type: 'string', 'x-iamkit-idp': true }, a: { title: 'A', description: 'About a', 'x-iamkit-idp': true }, c: { type: 'string' }, d: { 'x-iamkit-idp': false } } }))
+    .toEqual([{ name: 'a', title: 'A', description: 'About a' }, { name: 'b', title: '', description: '' }])
+  expect(idpAttributes({ type: 'object' })).toEqual([])
 })

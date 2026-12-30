@@ -14,12 +14,15 @@ import (
 // Custom user data. Metadata is free-form operator data (per-key API,
 // identity.ValidateMetadata limits). Profile holds end-user attributes
 // checked against the environment's Schema (JSON Schema 2020-12). Schema
-// properties may carry two annotations:
+// properties may carry three annotations:
 //
 //	"x-iamkit-self":  "read" | "write" — the user sees (and edits) it
 //	                  through /identity/v1/me/profile
 //	"x-iamkit-claim": "<name>"          — released under that name in ID
 //	                  tokens and UserInfo when the profile scope is granted
+//	"x-iamkit-idp":   true              — connections of the user's home
+//	                  organization may fill it from the identity provider
+//	                  (SyncProfile); never together with self "write"
 
 // Audit actions of custom data changes.
 const (
@@ -57,8 +60,17 @@ type Property struct {
 	Name  string
 	Self  string // "", SelfRead or SelfWrite
 	Claim string
+	// IdP: identity providers may fill the property (x-iamkit-idp).
+	IdP bool
 	// Required: the schema's top-level "required" names the property.
 	Required bool
+	// Title and Description are the property's own, for people.
+	Title       string
+	Description string
+	// Types are the JSON types the property takes and Items those of the
+	// elements of an array; empty when the schema does not say.
+	Types []string
+	Items []string
 }
 
 // OwnProfile is a user's profile as they see it themselves.
@@ -109,11 +121,17 @@ func Properties(raw json.RawMessage) ([]Property, error) {
 			return nil, errx.Validation("schema property " + name + " must be an object")
 		}
 		p := Property{Name: name, Required: slices.Contains(required, name)}
+		if err := p.describe(body); err != nil {
+			return nil, err
+		}
 		if annotations.Self != nil {
 			if *annotations.Self != SelfRead && *annotations.Self != SelfWrite {
 				return nil, errx.Validation(`x-iamkit-self of ` + name + ` must be "read" or "write"`)
 			}
 			p.Self = *annotations.Self
+		}
+		if p.IdP && p.Self == SelfWrite {
+			return nil, errx.Validation(`schema property ` + name + ` cannot be filled by identity providers (x-iamkit-idp) and edited by the user (x-iamkit-self "write")`)
 		}
 		if annotations.Claim != nil {
 			claim := *annotations.Claim
@@ -135,6 +153,45 @@ func Properties(raw json.RawMessage) ([]Property, error) {
 		return 1
 	})
 	return out, nil
+}
+
+// describe reads what the property says about itself: whether identity
+// providers fill it, its texts and its types. A malformed title or type is
+// left for SchemaValidator.Check to report.
+func (p *Property) describe(body json.RawMessage) error {
+	var raw struct {
+		IdP         json.RawMessage `json:"x-iamkit-idp"`
+		Title       json.RawMessage `json:"title"`
+		Description json.RawMessage `json:"description"`
+		Type        json.RawMessage `json:"type"`
+		Items       json.RawMessage `json:"items"`
+	}
+	if json.Unmarshal(body, &raw) != nil {
+		return errx.Validation("schema property " + p.Name + " must be an object")
+	}
+	if raw.IdP != nil && json.Unmarshal(raw.IdP, &p.IdP) != nil {
+		return errx.Validation("x-iamkit-idp of " + p.Name + " must be true or false")
+	}
+	_ = json.Unmarshal(raw.Title, &p.Title)
+	_ = json.Unmarshal(raw.Description, &p.Description)
+	p.Types = schemaTypes(raw.Type)
+	var items struct {
+		Type json.RawMessage `json:"type"`
+	}
+	_ = json.Unmarshal(raw.Items, &items)
+	p.Items = schemaTypes(items.Type)
+	return nil
+}
+
+// schemaTypes reads a JSON Schema "type": one name or a list of them.
+func schemaTypes(raw json.RawMessage) []string {
+	var one string
+	if json.Unmarshal(raw, &one) == nil && one != "" {
+		return []string{one}
+	}
+	var list []string
+	_ = json.Unmarshal(raw, &list)
+	return list
 }
 
 // MergeProfile applies a JSON merge patch of top-level keys to a profile:

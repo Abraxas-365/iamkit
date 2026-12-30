@@ -17,7 +17,8 @@ Directory notes:
 
 - **Microsoft Entra ID**: Enterprise application → Provisioning → Tenant URL and
   Secret Token as above. Map `externalId` to `objectId`. Default attribute
-  mappings work; unstored attributes (title, department, …) are ignored.
+  mappings work; other attributes (title, department, …) are ignored unless
+  [mapped to the profile](#profile-attributes).
 - **Okta**: SCIM 2.0 app with "HTTP Header" authentication (Bearer). Unique
   identifier field `userName`; push `externalId` if available.
 - UPN/email renames update the user's login email and keep the same identity,
@@ -54,6 +55,41 @@ other types are ignored and invalid numbers leave the phone as it was.
 Without it, a directory never reads, sets or clears phones, so turning on SCIM
 for an existing organization cannot wipe numbers users verified.
 
+## Profile attributes
+
+A directory's other attributes (title, department, cost center…) are ignored
+unless the connection maps them to the user's
+[profile](../organizations/user-profiles.md#attributes-from-identity-providers).
+An operator first marks the profile attribute `"x-iamkit-idp": true` in the user
+schema; then the connection names its source, in the console (**Map profile
+attributes**), the portal or the API:
+
+```sh
+curl -X PUT "$BASE/environments/$ENV/provisioning-connections/$CONNECTION/profile-mapping" -d '{"profile_mapping":{
+  "title":"title",
+  "department":"urn:ietf:params:scim:schemas:extension:enterprise:2.0:User:department"}}'
+```
+
+A source is a SCIM attribute: `title`, a sub-attribute (`name.givenName`), one
+element of a list (`addresses[type eq "work"].locality`) or an extension
+attribute by its whole name. `password` is refused. `{}` clears the mapping and
+keeps the values already stored.
+
+- Creating a user or replacing it (`PUT`) sets every mapped attribute, and
+  clears those the directory leaves out. A `PATCH` changes only what it names.
+- Values are converted to the attribute's type. One the user schema refuses is
+  cleared instead of failing the request, so a bad value never stops the sync;
+  the `user.profile_synced` event names it in `data.skipped`.
+- Only the directory of the user's home organization writes the profile.
+- Mapped attributes are returned in the SCIM user with their current value, even
+  if an operator changed it, so the directory can correct it.
+- For the users it provisioned, and while the connection has a live token, its
+  mapping wins over the [single sign-on mapping](federation.md#profile-attributes)
+  of the same attribute.
+
+A new mapping fills existing users the next time the directory writes them:
+start a full sync there to fill them at once.
+
 ## Groups
 
 Enable group push in the directory (Entra: *Provision Microsoft Entra ID
@@ -83,6 +119,9 @@ organization only:
   token always belongs to the caller's organization, whatever the body says.
 - `DELETE …/admin/directories/CREDENTIAL_UUID` revokes it (204); the directory
   then gets 401. A credential of another organization is 404.
+- `PUT …/admin/directory-connections/CONNECTION_UUID/profile-mapping` sets the
+  [profile mapping](#profile-attributes); `GET …/admin/profile-attributes` lists
+  the attributes the platform opened to it.
 
 These calls are audited like the operator's (`provisioning_credential.created` /
 `.revoked`) with the admin as actor.

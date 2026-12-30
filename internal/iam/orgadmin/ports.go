@@ -13,6 +13,7 @@ import (
 	"github.com/Abraxas-365/iamkit/internal/iam/invitation"
 	"github.com/Abraxas-365/iamkit/internal/iam/logstream"
 	"github.com/Abraxas-365/iamkit/internal/iam/organization"
+	"github.com/Abraxas-365/iamkit/internal/iam/provisioning"
 	"github.com/Abraxas-365/iamkit/internal/iam/user"
 	"github.com/Abraxas-365/iamkit/internal/identity"
 	"github.com/Abraxas-365/iamkit/internal/query"
@@ -62,6 +63,9 @@ type Commands interface {
 	// RevokeDirectory revokes a credential of the organization (404 for any
 	// other).
 	RevokeDirectory(ctx context.Context, p Principal, credential identity.CredentialID) error
+	// SetDirectoryMapping replaces the profile mapping of a SCIM connection
+	// of the organization (404 for any other).
+	SetDirectoryMapping(ctx context.Context, p Principal, connection identity.ConnectionID, input provisioning.MappingInput) error
 	// CreateSetupLink and RevokeSetupLink manage the organization's setup
 	// links; only owners (Principal.Owner).
 	CreateSetupLink(ctx context.Context, p Principal, input SetupLinkInput) (IssuedSetupLink, error)
@@ -131,6 +135,9 @@ type Queries interface {
 	PasswordPolicy(ctx context.Context, p Principal) (authentication.PasswordRequirements, error)
 	// Directories lists the organization's SCIM credentials.
 	Directories(ctx context.Context, p Principal, page query.Pagination) (Directories, error)
+	// ProfileAttributes lists the profile attributes the organization's
+	// connections may map.
+	ProfileAttributes(ctx context.Context, p Principal) (ProfileAttributes, error)
 	// SetupLinks lists the organization's setup links (owners only).
 	SetupLinks(ctx context.Context, p Principal, page query.Pagination) (query.Paginated[SetupLink], error)
 	// AuditLogs lists the app audit log events of the organization

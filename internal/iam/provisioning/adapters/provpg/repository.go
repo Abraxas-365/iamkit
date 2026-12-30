@@ -3,6 +3,7 @@ package provpg
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -10,14 +11,20 @@ import (
 	"github.com/Abraxas-365/iamkit/internal/iam/event"
 	"github.com/Abraxas-365/iamkit/internal/iam/event/adapters/eventpg"
 	"github.com/Abraxas-365/iamkit/internal/iam/provisioning"
+	"github.com/Abraxas-365/iamkit/internal/iam/user"
+	"github.com/Abraxas-365/iamkit/internal/iam/user/adapters/profilepg"
 	"github.com/Abraxas-365/iamkit/internal/identity"
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
 )
 
-type Repository struct{ db *sqlx.DB }
+type Repository struct {
+	db        *sqlx.DB
+	validator user.SchemaValidator
+}
 
-func New(db *sqlx.DB) *Repository { return &Repository{db} }
+// New needs the validator of user profiles for the values directories send.
+func New(db *sqlx.DB, validator user.SchemaValidator) *Repository { return &Repository{db, validator} }
 func failure(err error) error {
 	if err == nil {
 		return nil
@@ -35,7 +42,7 @@ func mutability(message string) error {
 	return errx.Validation(message).WithDetail("scimType", "mutability")
 }
 
-const selectUser = `SELECT u.id,u.email,coalesce(m.display_name,u.name) AS name,(u.active AND m.active) AS active,i.external_id,i.external_id_source,i.version,i.created_at,i.updated_at,coalesce(m.manager_id::text,'') AS manager_id,u.phone ` + fromUsers
+const selectUser = `SELECT u.id,u.email,coalesce(m.display_name,u.name) AS name,(u.active AND m.active) AS active,i.external_id,i.external_id_source,i.version,i.created_at,i.updated_at,coalesce(m.manager_id::text,'') AS manager_id,u.phone,CASE WHEN u.home_organization_id=$3 THEN u.profile ELSE '{}'::jsonb END AS profile ` + fromUsers
 
 // fromUsers selects live (not deprovisioned) identities of the connection that
 // still belong to its organization.
@@ -56,28 +63,51 @@ func (r *Repository) Authenticate(ctx context.Context, hash []byte) (provisionin
 		Organization identity.OrganizationID `db:"organization_id"`
 		Connection   identity.ConnectionID   `db:"connection_id"`
 		MapPhone     bool                    `db:"map_phone"`
+		Profile      profilepg.Mapping       `db:"profile_mapping"`
 	}
-	err := r.db.GetContext(ctx, &row, `SELECT k.id,k.environment_id,k.organization_id,k.connection_id,c.map_phone FROM provisioning_credentials k JOIN organizations o ON o.id=k.organization_id AND o.environment_id=k.environment_id JOIN provisioning_connections c ON c.id=k.connection_id AND c.environment_id=k.environment_id WHERE k.secret_hash=$1 AND k.revoked_at IS NULL AND k.expires_at>now() AND o.active`, hash)
+	err := r.db.GetContext(ctx, &row, `SELECT k.id,k.environment_id,k.organization_id,k.connection_id,c.map_phone,c.profile_mapping FROM provisioning_credentials k JOIN organizations o ON o.id=k.organization_id AND o.environment_id=k.environment_id JOIN provisioning_connections c ON c.id=k.connection_id AND c.environment_id=k.environment_id WHERE k.secret_hash=$1 AND k.revoked_at IS NULL AND k.expires_at>now() AND o.active`, hash)
 	if err != nil {
 		if !errors.Is(err, sql.ErrNoRows) {
 			return provisioning.Principal{}, failure(err)
 		}
 		return provisioning.Principal{}, errx.Unauthorized("invalid credential")
 	}
-	return provisioning.Principal{ID: row.ID, Environment: row.Environment, Organization: row.Organization, Connection: row.Connection, MapPhone: row.MapPhone}, nil
+	mapping, err := profilepg.Marked(ctx, r.db, row.Environment, user.AttributeMapping(row.Profile))
+	if err != nil {
+		return provisioning.Principal{}, err
+	}
+	return provisioning.Principal{ID: row.ID, Environment: row.Environment, Organization: row.Organization, Connection: row.Connection, MapPhone: row.MapPhone, ProfileMapping: mapping}, nil
 }
+
+// userRow is a user with the profile this connection's organization may see:
+// its home organization's.
+type userRow struct {
+	provisioning.User
+	Profile json.RawMessage `db:"profile"`
+}
+
+// user leaves only what the connection maps.
+func (r userRow) user(p provisioning.Principal) provisioning.User {
+	out := r.User
+	if !p.MapPhone {
+		out.Phone = ""
+	}
+	if len(p.ProfileMapping) > 0 {
+		out.Attributes = user.PickProfile(r.Profile, p.ProfileMapping.Names())
+	}
+	return out
+}
+
 func find(ctx context.Context, q sqlx.QueryerContext, p provisioning.Principal, id identity.UserID) (provisioning.User, error) {
-	var row provisioning.User
-	err := sqlx.GetContext(ctx, q, &row, selectUser+` AND u.id=$4`, p.Connection, p.Environment, p.Organization, id)
+	var found userRow
+	err := sqlx.GetContext(ctx, q, &found, selectUser+` AND u.id=$4`, p.Connection, p.Environment, p.Organization, id)
 	if errors.Is(err, sql.ErrNoRows) {
 		return provisioning.User{}, errx.NotFound("user not found")
 	}
 	if err != nil {
-		return row, failure(err)
+		return provisioning.User{}, failure(err)
 	}
-	if !p.MapPhone {
-		row.Phone = ""
-	}
+	row := found.user(p)
 	row.Aliases, err = aliases(ctx, q, p, id)
 	return row, err
 }
@@ -92,15 +122,14 @@ func (r *Repository) Find(ctx context.Context, p provisioning.Principal, id iden
 	return find(ctx, r.db, p, id)
 }
 func (r *Repository) List(ctx context.Context, p provisioning.Principal, f provisioning.Filter) ([]provisioning.User, int, error) {
-	rows := []provisioning.User{}
-	err := r.db.SelectContext(ctx, &rows, selectUser+` AND `+fmt.Sprintf(filterSQL, 4, 5)+` ORDER BY u.id LIMIT $6 OFFSET $7`, p.Connection, p.Environment, p.Organization, f.Field, f.Value, f.Count, f.Start-1)
+	found := []userRow{}
+	err := r.db.SelectContext(ctx, &found, selectUser+` AND `+fmt.Sprintf(filterSQL, 4, 5)+` ORDER BY u.id LIMIT $6 OFFSET $7`, p.Connection, p.Environment, p.Organization, f.Field, f.Value, f.Count, f.Start-1)
 	if err != nil {
 		return nil, 0, failure(err)
 	}
-	for i := range rows {
-		if !p.MapPhone {
-			rows[i].Phone = ""
-		}
+	rows := make([]provisioning.User, len(found))
+	for i := range found {
+		rows[i] = found[i].user(p)
 		if rows[i].Aliases, err = aliases(ctx, r.db, p, rows[i].ID); err != nil {
 			return nil, 0, err
 		}
@@ -164,6 +193,9 @@ func (r *Repository) Create(ctx context.Context, p provisioning.Principal, u pro
 		if err = setPhone(ctx, tx, p, id, u.Phone); err != nil {
 			return id, err
 		}
+	}
+	if err = r.syncProfile(ctx, tx, p, id, u.Attributes); err != nil {
+		return id, err
 	}
 	return id, failure(tx.Commit())
 }
@@ -333,6 +365,9 @@ func (r *Repository) Update(ctx context.Context, p provisioning.Principal, id id
 			return out, err
 		}
 	}
+	if err = r.syncProfile(ctx, tx, p, id, input.Attributes); err != nil {
+		return out, err
+	}
 	if input.Active != nil {
 		if _, err = tx.ExecContext(ctx, `UPDATE memberships SET active=$4 WHERE environment_id=$1 AND organization_id=$2 AND user_id=$3`, p.Environment, p.Organization, id, *input.Active); err != nil {
 			return out, failure(err)
@@ -460,6 +495,12 @@ func setEmail(ctx context.Context, tx *sqlx.Tx, p provisioning.Principal, id ide
 func setPhone(ctx context.Context, tx *sqlx.Tx, p provisioning.Principal, id identity.UserID, phone string) error {
 	_, err := tx.ExecContext(ctx, `UPDATE users SET phone_verified=(phone_verified AND phone=$3),phone=$3 WHERE environment_id=$1 AND id=$2 AND kind='human'`, p.Environment, id, phone)
 	return failure(err)
+}
+
+// syncProfile writes what the directory sent for the mapped attributes into
+// the user's profile (profilepg.Apply).
+func (r *Repository) syncProfile(ctx context.Context, tx *sqlx.Tx, p provisioning.Principal, id identity.UserID, values map[string]json.RawMessage) error {
+	return profilepg.Apply(ctx, tx, r.validator, profilepg.Sync{Environment: p.Environment, Organization: p.Organization, Connection: p.Connection, User: id, Actor: p.ID.String(), Source: profilepg.SourceSCIM, Values: values})
 }
 
 // replaceAliases makes this connection's aliases for id exactly list. Aliases

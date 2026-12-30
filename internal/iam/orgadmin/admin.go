@@ -297,15 +297,40 @@ type NewDirectory struct {
 	AdoptExistingMembers *bool   `json:"adopt_existing_members,omitempty"`
 	AdoptScope           *string `json:"adopt_scope,omitempty"`
 	MapPhone             *bool   `json:"map_phone,omitempty"`
+	// ProfileMapping names, by profile attribute (ProfileAttributes), the
+	// SCIM attribute that fills it.
+	ProfileMapping user.AttributeMapping `json:"profile_mapping,omitempty"`
+}
+
+// ProfileAttribute is a profile attribute the organization's connections may
+// fill from its identity provider: a user schema property marked
+// x-iamkit-idp. The rest of the schema stays with operators.
+type ProfileAttribute struct {
+	Name        string `json:"name"`
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	// Types are the JSON types the attribute takes (string, integer,
+	// array, …); empty when the schema does not say.
+	Types []string `json:"types"`
+}
+
+// ProfileAttributes is the list, in alphabetical order.
+type ProfileAttributes struct {
+	Items []ProfileAttribute `json:"items"`
 }
 
 // Input is the provisioning credential the request asks for in organization.
 func (n NewDirectory) Input(organization identity.OrganizationID) provisioning.CredentialInput {
 	return provisioning.CredentialInput{Name: n.Name, Organization: organization, ExpiresIn: n.ExpiresIn,
-		AdoptExistingMembers: n.AdoptExistingMembers, AdoptScope: n.AdoptScope, MapPhone: n.MapPhone}
+		AdoptExistingMembers: n.AdoptExistingMembers, AdoptScope: n.AdoptScope, MapPhone: n.MapPhone, ProfileMapping: n.ProfileMapping.Normalized()}
 }
 
-func (n NewDirectory) Validate() error { return n.Input(identity.NewOrganizationID()).Validate() }
+func (n NewDirectory) Validate() error {
+	if err := n.ProfileMapping.Validate(); err != nil {
+		return err
+	}
+	return n.Input(identity.NewOrganizationID()).Validate()
+}
 
 // IssuedDirectory is the new credential with its secret, shown once, and the
 // SCIM base URL to point the identity provider at.

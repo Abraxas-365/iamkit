@@ -1,6 +1,7 @@
 package provhttp
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"strconv"
@@ -123,6 +124,52 @@ func dto(c *fiber.Ctx, u provisioning.User) scimUser {
 		out.Schemas = append(out.Schemas, scimEnterpriseSchema)
 	}
 	return out
+}
+
+// resource is the User as returned to p's directory: dto and the profile
+// attributes the connection maps, where the directory keeps them.
+func resource(c *fiber.Ctx, u provisioning.User) any {
+	out := dto(c, u)
+	mapping := principal(c).ProfileMapping
+	if len(u.Attributes) == 0 {
+		return out
+	}
+	raw, err := json.Marshal(out)
+	if err != nil {
+		return out
+	}
+	object, err := decodeObject(raw)
+	if err != nil {
+		return out
+	}
+	for _, name := range mapping.Names() {
+		var value any
+		if path, ok := provisioning.ParseAttributePath(mapping[name]); ok && u.Attributes[name] != nil && json.Unmarshal(u.Attributes[name], &value) == nil {
+			path.Place(object, value)
+		}
+	}
+	return object
+}
+
+// decodeObject reads a JSON object keeping every digit of its numbers.
+func decodeObject(raw []byte) (map[string]any, error) {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var out map[string]any
+	return out, decoder.Decode(&out)
+}
+
+// mapped reads the attributes the connection maps from a complete resource.
+func mapped(c *fiber.Ctx) (map[string]json.RawMessage, error) {
+	mapping := principal(c).ProfileMapping
+	if len(mapping) == 0 {
+		return nil, nil
+	}
+	object, err := decodeObject(c.Body())
+	if err != nil {
+		return nil, scimError("invalid request body", scimInvalidSyntax)
+	}
+	return provisioning.AttributeValues(mapping, object), nil
 }
 
 // normalize fills userName/displayName from emails/name when absent.
@@ -311,7 +358,7 @@ func (h *Handler) get(c *fiber.Ctx) error {
 	if err != nil {
 		return err
 	}
-	return send(c, 200, projected(c, scimUserSchema, dto(c, u)))
+	return send(c, 200, projected(c, scimUserSchema, resource(c, u)))
 }
 func (h *Handler) list(c *fiber.Ctx) error {
 	f := provisioning.Filter{Start: c.QueryInt("startIndex", 1), Count: c.QueryInt("count", provisioning.MaxResults)}.Clamped()
@@ -328,7 +375,7 @@ func (h *Handler) list(c *fiber.Ctx) error {
 	}
 	resources := make([]any, 0, len(rows))
 	for _, u := range rows {
-		resources = append(resources, projected(c, scimUserSchema, dto(c, u)))
+		resources = append(resources, projected(c, scimUserSchema, resource(c, u)))
 	}
 	return send(c, 200, fiber.Map{"schemas": []string{scimListSchema}, "totalResults": total, "startIndex": f.Start, "itemsPerPage": len(resources), "Resources": resources})
 }
@@ -349,13 +396,15 @@ func (h *Handler) create(c *fiber.Ctx) error {
 	if m := input.manager(); m != nil {
 		u.Manager = *m
 	}
+	if u.Attributes, err = mapped(c); err != nil {
+		return err
+	}
 	out, err := h.commands.Create(c.UserContext(), principal(c), u)
 	if err != nil {
 		return err
 	}
-	resp := dto(c, out)
-	c.Set("Location", resp.Meta.Location)
-	return send(c, 201, resp)
+	c.Set("Location", dto(c, out).Meta.Location)
+	return send(c, 201, resource(c, out))
 }
 func (h *Handler) replace(c *fiber.Ctx) error {
 	id, err := userID(c)
@@ -400,6 +449,9 @@ func (h *Handler) replace(c *fiber.Ctx) error {
 		active = &t
 	}
 	update.Name, update.Active, update.Manager = &name, active, input.manager()
+	if update.Attributes, err = mapped(c); err != nil {
+		return err
+	}
 	return h.update(c, id, update)
 }
 func (h *Handler) patch(c *fiber.Ctx) error {
@@ -425,6 +477,7 @@ func (h *Handler) patch(c *fiber.Ctx) error {
 		if err != nil {
 			return err
 		}
+		update.Attributes = patchedAttributes(principal(c).ProfileMapping, old, input.Operations)
 		update.IfVersion = &old.Version
 		out, err := h.commands.Update(c.UserContext(), principal(c), id, update)
 		if errors.Is(err, provisioning.ErrStale) && attempt < 3 {
@@ -436,7 +489,7 @@ func (h *Handler) patch(c *fiber.Ctx) error {
 		if err != nil {
 			return err
 		}
-		return send(c, 200, dto(c, out))
+		return send(c, 200, resource(c, out))
 	}
 }
 func (h *Handler) update(c *fiber.Ctx, id identity.UserID, input provisioning.Update) error {
@@ -444,7 +497,7 @@ func (h *Handler) update(c *fiber.Ctx, id identity.UserID, input provisioning.Up
 	if err != nil {
 		return err
 	}
-	return send(c, 200, dto(c, out))
+	return send(c, 200, resource(c, out))
 }
 
 // remove deprovisions the identity from this connection: the membership is

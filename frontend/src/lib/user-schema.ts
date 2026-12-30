@@ -28,11 +28,16 @@ export interface Attribute {
   required: boolean
   self: SelfAccess
   claim: string
+  idp: boolean // filled by organizations' identity providers
 }
+
+/** ProfileAttribute is an attribute connections may map (the portal's
+ * /profile-attributes; the console reads it from the schema). */
+export interface ProfileAttribute { name: string; title: string; description: string }
 
 type JSONObject = Record<string, unknown>
 
-export const newAttribute = (): Attribute => ({ name: '', kind: 'text', choices: [], maxLength: '', required: false, self: '', claim: '' })
+export const newAttribute = (): Attribute => ({ name: '', kind: 'text', choices: [], maxLength: '', required: false, self: '', claim: '', idp: false })
 
 /** attributeName is the names the form accepts for a new attribute. */
 export const attributeName = /^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$/
@@ -64,11 +69,11 @@ const canonical = (rule: JSONObject) => JSON.stringify(Object.entries(rule).sort
 
 /** readAttribute turns a schema property into the form's fields. */
 export function readAttribute(schema: JSONObject, name: string): Attribute {
-  const { title: _title, description: _description, 'x-iamkit-self': self, 'x-iamkit-claim': claim, ...rule } = property(schema, name)
+  const { title: _title, description: _description, 'x-iamkit-self': self, 'x-iamkit-claim': claim, 'x-iamkit-idp': idp, ...rule } = property(schema, name)
   const choices = Array.isArray(rule.enum) && rule.enum.every(v => typeof v === 'string') ? rule.enum as string[] : []
   const maxLength = typeof rule.maxLength === 'number' ? String(rule.maxLength) : ''
   const kind = KINDS.find(k => canonical(rules({ kind: k.kind, choices, maxLength })) === canonical(rule))?.kind ?? 'custom'
-  return { name, kind, choices, maxLength, required: requiredOf(schema).includes(name), self: self === 'read' || self === 'write' ? self : '', claim: typeof claim === 'string' ? claim : '' }
+  return { name, kind, choices, maxLength, required: requiredOf(schema).includes(name), self: self === 'read' || self === 'write' ? self : '', claim: typeof claim === 'string' ? claim : '', idp: idp === true }
 }
 
 function withRequired(schema: JSONObject, required: string[]): JSONObject {
@@ -80,12 +85,13 @@ function withRequired(schema: JSONObject, required: string[]): JSONObject {
  * is. Without a schema it starts one that refuses undeclared attributes. */
 export function saveAttribute(schema: JSONObject | null, attribute: Attribute): JSONObject {
   const base = schema ?? { type: 'object', additionalProperties: false }
-  const { 'x-iamkit-self': _self, 'x-iamkit-claim': _claim, ...before } = property(base, attribute.name)
+  const { 'x-iamkit-self': _self, 'x-iamkit-claim': _claim, 'x-iamkit-idp': _idp, ...before } = property(base, attribute.name)
   const kept = attribute.kind === 'custom' ? before : Object.fromEntries(Object.entries(before).filter(([key]) => key === 'title' || key === 'description'))
   const next = {
     ...kept, ...rules(attribute),
     ...(attribute.self && { 'x-iamkit-self': attribute.self }),
     ...(attribute.claim && { 'x-iamkit-claim': attribute.claim }),
+    ...(attribute.idp && { 'x-iamkit-idp': true }),
   }
   const others = requiredOf(base).filter(name => name !== attribute.name)
   return withRequired({ ...base, properties: { ...object(base.properties), [attribute.name]: next } }, attribute.required ? [...others, attribute.name] : others)
@@ -97,9 +103,17 @@ export function removeAttribute(schema: JSONObject, name: string): JSONObject {
   return withRequired({ ...schema, properties }, requiredOf(schema).filter(key => key !== name))
 }
 
+/** idpAttributes lists the attributes identity providers may fill. */
+export function idpAttributes(schema: JSONObject): ProfileAttribute[] {
+  const text = (value: unknown) => typeof value === 'string' ? value : ''
+  return Object.entries(object(schema.properties)).map(([name, p]) => ({ name, rule: object(p) })).filter(({ rule }) => rule['x-iamkit-idp'] === true)
+    .sort((a, b) => a.name.localeCompare(b.name)).map(({ name, rule }) => ({ name, title: text(rule.title), description: text(rule.description) }))
+}
+
 /** attributeProblem is the first thing to fix before saving, or ''. */
 export function attributeProblem(attribute: Attribute, taken: boolean): string {
   if (taken) return t('An attribute named {{name}} already exists.', { name: attribute.name })
+  if (attribute.idp && attribute.self === 'write') return t('An attribute the user edits cannot be filled by an identity provider.')
   if (attribute.kind === 'choice' && !attribute.choices.length) return t('Add at least one allowed value.')
   if (attribute.kind === 'text' && attribute.maxLength && !/^[1-9]\d{0,4}$/.test(attribute.maxLength)) return t('The maximum length must be a whole number from 1 to 99999.')
   return ''

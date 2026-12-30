@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"time"
 
 	"github.com/Abraxas-365/iamkit/internal/config"
@@ -14,15 +15,21 @@ import (
 	"github.com/Abraxas-365/iamkit/internal/iam/authentication/adapters/authpg"
 	"github.com/Abraxas-365/iamkit/internal/iam/event/adapters/eventpg"
 	"github.com/Abraxas-365/iamkit/internal/iam/federation"
+	"github.com/Abraxas-365/iamkit/internal/iam/user"
+	"github.com/Abraxas-365/iamkit/internal/iam/user/adapters/profilepg"
 	"github.com/Abraxas-365/iamkit/internal/identity"
 	"github.com/Abraxas-365/iamkit/internal/query"
 	"github.com/jmoiron/sqlx"
 	"github.com/lib/pq"
 )
 
-type Repository struct{ db *sqlx.DB }
+type Repository struct {
+	db        *sqlx.DB
+	validator user.SchemaValidator
+}
 
-func New(db *sqlx.DB) *Repository { return &Repository{db} }
+// New needs the validator of user profiles for the values providers send.
+func New(db *sqlx.DB, validator user.SchemaValidator) *Repository { return &Repository{db, validator} }
 func failure(err error) error {
 	if err == nil {
 		return nil
@@ -64,11 +71,12 @@ type connectionRow struct {
 	SignupGroup        identity.GroupID        `db:"signup_group_id"`
 	UpdateProfile      bool                    `db:"update_profile"`
 	Draft              bool                    `db:"draft"`
+	ProfileMapping     profilepg.Mapping       `db:"profile_mapping"`
 }
 
 func (r connectionRow) connection() federation.Connection {
 	return federation.Connection{ID: r.ID, Environment: r.Environment, Organization: r.Organization, Name: r.Name, Issuer: r.Issuer, Client: r.Client, SecretEnv: r.SecretEnv.String, Sealed: r.Sealed.String, JIT: r.JIT, JITGroup: r.JITGroup, Enforcement: r.Enforcement,
-		Provider: r.Provider, Options: federation.Options(r.Options), Signup: r.Signup, LinkEmail: r.LinkEmail, SignupOrganization: r.SignupOrganization, SignupGroup: r.SignupGroup, UpdateProfile: r.UpdateProfile, Draft: r.Draft}
+		Provider: r.Provider, Options: federation.Options(r.Options), Signup: r.Signup, LinkEmail: r.LinkEmail, SignupOrganization: r.SignupOrganization, SignupGroup: r.SignupGroup, UpdateProfile: r.UpdateProfile, Draft: r.Draft, ProfileMapping: user.AttributeMapping(r.ProfileMapping)}
 }
 
 func null(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
@@ -83,8 +91,8 @@ func (r *Repository) Create(ctx context.Context, m federation.Mutation, c federa
 		return failure(err)
 	}
 	defer tx.Rollback()
-	if _, err = tx.ExecContext(ctx, `INSERT INTO federation_connections(id,environment_id,organization_id,name,issuer,client_id,secret_env,secret_sealed,jit_provisioning,jit_group_id,enforcement,provider,options,signup,link_email,signup_organization_id,signup_group_id,update_profile,active,draft) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
-		c.ID, c.Environment, c.Organization, c.Name, c.Issuer, c.Client, null(c.SecretEnv), null(c.Sealed), c.JIT, c.JITGroup, c.Enforcement, c.Provider, options(c.Options), c.Signup, c.LinkEmail, c.SignupOrganization, c.SignupGroup, c.UpdateProfile, !c.Draft, c.Draft); err != nil {
+	if _, err = tx.ExecContext(ctx, `INSERT INTO federation_connections(id,environment_id,organization_id,name,issuer,client_id,secret_env,secret_sealed,jit_provisioning,jit_group_id,enforcement,provider,options,signup,link_email,signup_organization_id,signup_group_id,update_profile,active,draft,profile_mapping) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)`,
+		c.ID, c.Environment, c.Organization, c.Name, c.Issuer, c.Client, null(c.SecretEnv), null(c.Sealed), c.JIT, c.JITGroup, c.Enforcement, c.Provider, options(c.Options), c.Signup, c.LinkEmail, c.SignupOrganization, c.SignupGroup, c.UpdateProfile, !c.Draft, c.Draft, profilepg.Mapping(c.ProfileMapping)); err != nil {
 		return conflict(err)
 	}
 	if len(c.GroupMappings) > 0 {
@@ -93,22 +101,25 @@ func (r *Repository) Create(ctx context.Context, m federation.Mutation, c federa
 		}
 	}
 	m.Target += "/" + c.ID.String()
-	if err = auditConnection(ctx, tx, m, c, len(c.GroupMappings) > 0); err != nil {
+	if err = auditConnection(ctx, tx, m, c, len(c.GroupMappings) > 0, len(c.ProfileMapping) > 0); err != nil {
 		return err
 	}
 	return failure(tx.Commit())
 }
 
-// auditConnection records the connection write; when its group mappings
-// changed the event's data carries the new set, and a draft says so
-// (data.draft).
-func auditConnection(ctx context.Context, tx *sqlx.Tx, m federation.Mutation, c federation.Connection, mapped bool) error {
-	if !mapped && !c.Draft {
+// auditConnection records the connection write; when its group mappings or
+// its profile mapping changed the event's data carries the new set, and a
+// draft says so (data.draft).
+func auditConnection(ctx context.Context, tx *sqlx.Tx, m federation.Mutation, c federation.Connection, mapped, profiled bool) error {
+	if !mapped && !profiled && !c.Draft {
 		return audit(ctx, tx, m)
 	}
 	data := map[string]any{}
 	if mapped {
 		data = mappingData(c)
+	}
+	if profiled {
+		data["profile_mapping"] = c.ProfileMapping
 	}
 	if c.Draft {
 		data["draft"] = true
@@ -124,11 +135,19 @@ func (r *Repository) Update(ctx context.Context, m federation.Mutation, c federa
 		return failure(err)
 	}
 	defer tx.Rollback()
+	var mapping profilepg.Mapping
+	err = tx.GetContext(ctx, &mapping, `SELECT profile_mapping FROM federation_connections WHERE id=$1 AND environment_id=$2 AND (active OR draft) FOR UPDATE`, c.ID, c.Environment)
+	if errors.Is(err, sql.ErrNoRows) {
+		return errx.NotFound("resource not found")
+	}
+	if err != nil {
+		return failure(err)
+	}
 	// A draft is inactive but editable; its issuer and client ID are the
 	// SP entity ID until the identity provider's metadata names the real
 	// issuer (a non-draft's never change: the service refuses it).
-	res, err := tx.ExecContext(ctx, `UPDATE federation_connections SET name=$3,secret_env=$4,secret_sealed=$5,jit_provisioning=$6,jit_group_id=$7,enforcement=$8,options=$9,signup=$10,link_email=$11,signup_organization_id=$12,signup_group_id=$13,update_profile=$14,issuer=$15,client_id=$16 WHERE id=$1 AND environment_id=$2 AND (active OR draft)`,
-		c.ID, c.Environment, c.Name, null(c.SecretEnv), null(c.Sealed), c.JIT, c.JITGroup, c.Enforcement, options(c.Options), c.Signup, c.LinkEmail, c.SignupOrganization, c.SignupGroup, c.UpdateProfile, c.Issuer, c.Client)
+	res, err := tx.ExecContext(ctx, `UPDATE federation_connections SET name=$3,secret_env=$4,secret_sealed=$5,jit_provisioning=$6,jit_group_id=$7,enforcement=$8,options=$9,signup=$10,link_email=$11,signup_organization_id=$12,signup_group_id=$13,update_profile=$14,issuer=$15,client_id=$16,profile_mapping=$17 WHERE id=$1 AND environment_id=$2 AND (active OR draft)`,
+		c.ID, c.Environment, c.Name, null(c.SecretEnv), null(c.Sealed), c.JIT, c.JITGroup, c.Enforcement, options(c.Options), c.Signup, c.LinkEmail, c.SignupOrganization, c.SignupGroup, c.UpdateProfile, c.Issuer, c.Client, profilepg.Mapping(c.ProfileMapping))
 	if err != nil {
 		return conflict(err)
 	}
@@ -141,13 +160,13 @@ func (r *Repository) Update(ctx context.Context, m federation.Mutation, c federa
 	if err != nil {
 		return err
 	}
-	if err = auditConnection(ctx, tx, m, c, changed); err != nil {
+	if err = auditConnection(ctx, tx, m, c, changed, !maps.Equal(mapping, profilepg.Mapping(c.ProfileMapping))); err != nil {
 		return err
 	}
 	return failure(tx.Commit())
 }
 
-const connectionColumns = `id,environment_id,organization_id,name,issuer,client_id,secret_env,secret_sealed,jit_provisioning,jit_group_id,enforcement,provider,options,signup,link_email,signup_organization_id,signup_group_id,update_profile,draft`
+const connectionColumns = `id,environment_id,organization_id,name,issuer,client_id,secret_env,secret_sealed,jit_provisioning,jit_group_id,enforcement,provider,options,signup,link_email,signup_organization_id,signup_group_id,update_profile,draft,profile_mapping`
 
 // FindAny returns the connection whether or not it is active (a draft, a
 // disabled connection): only the test connection flow reads it that way.
@@ -231,13 +250,13 @@ func (r *Repository) ConsumeState(ctx context.Context, hash, binding []byte) (fe
 	}
 	return out, failure(tx.Commit())
 }
-func (r *Repository) LinkedUser(ctx context.Context, environment identity.EnvironmentID, connection identity.ConnectionID, subject string, groups []string) (authentication.Transaction, federation.Account, error) {
+func (r *Repository) LinkedUser(ctx context.Context, c federation.Connection, claims federation.Claims) (authentication.Transaction, federation.Account, error) {
 	tx, err := r.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return nil, federation.Account{}, failure(err)
 	}
 	var user federation.Account
-	err = tx.GetContext(ctx, &user, `SELECT u.id, u.email FROM external_identities x JOIN users u ON u.id=x.user_id AND u.environment_id=x.environment_id WHERE x.connection_id=$1 AND x.environment_id=$2 AND x.subject=$3 AND u.active FOR UPDATE OF u`, connection, environment, subject)
+	err = tx.GetContext(ctx, &user, `SELECT u.id, u.email FROM external_identities x JOIN users u ON u.id=x.user_id AND u.environment_id=x.environment_id WHERE x.connection_id=$1 AND x.environment_id=$2 AND x.subject=$3 AND u.active FOR UPDATE OF u`, c.ID, c.Environment, claims.Subject)
 	if err != nil {
 		tx.Rollback()
 		if !errors.Is(err, sql.ErrNoRows) {
@@ -245,7 +264,10 @@ func (r *Repository) LinkedUser(ctx context.Context, environment identity.Enviro
 		}
 		return nil, federation.Account{}, nil
 	}
-	if err = syncGroups(ctx, tx, environment, connection, user.ID, groups); err != nil {
+	if err = syncGroups(ctx, tx, c.Environment, c.ID, user.ID, claims.Groups); err == nil {
+		err = profilepg.Apply(ctx, tx, r.validator, profilepg.Sync{Environment: c.Environment, Organization: c.Organization, Connection: c.ID, User: user.ID, Actor: user.ID.String(), Source: profilepg.SourceSSO, Values: claims.Attributes})
+	}
+	if err != nil {
 		tx.Rollback()
 		return nil, federation.Account{}, err
 	}
@@ -369,11 +391,12 @@ func (r *Repository) List(ctx context.Context, environment identity.EnvironmentI
 func (r *Repository) FindDetail(ctx context.Context, environment identity.EnvironmentID, id identity.ConnectionID) (federation.ConnectionDetail, error) {
 	var row struct {
 		federation.ConnectionDetail
-		Options options `db:"options"`
+		Options options           `db:"options"`
+		Profile profilepg.Mapping `db:"profile_mapping"`
 	}
 	err := r.db.GetContext(ctx, &row, `SELECT c.id, c.organization_id, COALESCE((SELECT o.name FROM organizations o WHERE o.id=c.organization_id AND o.environment_id=c.environment_id),'') AS organization_name, c.name, c.provider, c.options, c.issuer, c.client_id, COALESCE(c.secret_env,'') AS secret_env,
 		CASE WHEN c.provider='saml' OR (c.provider='ldap' AND c.secret_sealed IS NULL) THEN 'none' WHEN c.secret_sealed IS NULL THEN 'env' ELSE 'sealed' END AS secret_source,
-		c.active, c.draft, c.jit_provisioning, c.jit_group_id, c.enforcement, c.signup, c.link_email, c.signup_organization_id, c.signup_group_id, c.update_profile, c.created_at,
+		c.active, c.draft, c.jit_provisioning, c.jit_group_id, c.enforcement, c.signup, c.link_email, c.signup_organization_id, c.signup_group_id, c.update_profile, c.profile_mapping, c.created_at,
 		(SELECT COUNT(*) FROM external_identities x WHERE x.connection_id=c.id) AS linked
 		FROM federation_connections c WHERE c.id=$1 AND c.environment_id=$2`, id, environment)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -384,6 +407,7 @@ func (r *Repository) FindDetail(ctx context.Context, environment identity.Enviro
 	}
 	out := row.ConnectionDetail
 	out.Options = federation.Options(row.Options)
+	out.ProfileMapping = user.AttributeMapping(row.Profile)
 	out.GroupMappings, err = mappings(ctx, r.db, environment, id)
 	return out, err
 }
