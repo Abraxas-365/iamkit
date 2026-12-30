@@ -105,6 +105,7 @@ class Users(_Resource):
         metadata: Mapping[str, Any] | None = None,
         profile: Mapping[str, Any] | None = None,
         avatar_url: str | None = None,
+        locale: str | None = None,
         otp_enabled: bool | None = None,
     ) -> JSON:
         """Creates a user; answers ``{"id": ...}``. ``password`` and ``password_hash`` are exclusive.
@@ -125,6 +126,7 @@ class Users(_Resource):
                 "metadata": metadata,
                 "profile": profile,
                 "avatar_url": avatar_url,
+                "locale": locale,
                 "otp_enabled": otp_enabled,
             }
         )
@@ -260,9 +262,13 @@ class Organizations(_Resource):
         *,
         role_ids: Sequence[str] | None = None,
         group_ids: Sequence[str] | None = None,
+        locale: str | None = None,
     ) -> JSON:
-        """Issues an invitation (emailed by the deployment); answers the invitation with its one-time token."""
-        body = compact({"email": email, "role_ids": role_ids, "group_ids": group_ids})
+        """Issues an invitation (emailed by the deployment); answers the invitation with its one-time token.
+
+        ``locale`` is the invitee's language (``"es"``): the email and the account it creates.
+        """
+        body = compact({"email": email, "role_ids": role_ids, "group_ids": group_ids, "locale": locale})
         path = f"{self._c.env()}/organizations/{seg(organization_id)}/invitations"
         return self._c.request("POST", path, json=body)  # type: ignore[no-any-return]
 

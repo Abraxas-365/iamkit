@@ -56,11 +56,12 @@ it('invites and shows the token once', async () => {
   await screen.findByText('bob@example.com')
   await userEvent.click(screen.getByRole('button', { name: /Invite member/ }))
   await userEvent.type(screen.getByLabelText('Email'), 'dave@example.com')
+  await userEvent.selectOptions(screen.getByLabelText('Language'), 'Spanish')
   await userEvent.click(screen.getByRole('button', { name: 'Send invitation' }))
   await screen.findByText('Invitation for dave@example.com')
   expect(screen.getByText('ik_inv_secret')).toBeTruthy()
   expect(screen.getByText(/Email delivery is not configured/)).toBeTruthy()
-  expect(calls('POST')[0].body).toEqual({ email: 'dave@example.com', role_ids: [], group_ids: [] })
+  expect(calls('POST')[0].body).toEqual({ email: 'dave@example.com', role_ids: [], group_ids: [], locale: 'es' })
 })
 
 it('offers only operator-managed groups to invite into', async () => {

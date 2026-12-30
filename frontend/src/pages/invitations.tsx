@@ -13,9 +13,10 @@ import { PaginationBar } from '@/components/ui/pagination-bar'
 import { SearchSelect } from '@/components/ui/search-select'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { useOrganization } from './organization-layout'
-import { ConfirmDialog, DataTable, EmptyState, ErrorState, Time } from '@/components/library/patterns'
+import { ConfirmDialog, DataTable, EmptyState, ErrorState, selectClass, Time } from '@/components/library/patterns'
 import { RowActions } from '@/components/ui/menu'
 import { t } from '@/lib/i18n'
+import { languageHint, languageOptions } from '@/lib/languages'
 
 export type InvitationStatus = 'pending' | 'accepted' | 'revoked' | 'expired'
 
@@ -81,6 +82,7 @@ function InviteDialog({ base, path, onClose, onIssued }: { base: string; path: s
   const [email, setEmail] = useState('')
   const [roles, setRoles] = useState<string[]>([])
   const [groups, setGroups] = useState<string[]>([])
+  const [locale, setLocale] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   return <Dialog open onOpenChange={open => { if (!open && !busy) onClose() }}>
@@ -91,12 +93,19 @@ function InviteDialog({ base, path, onClose, onIssued }: { base: string; path: s
         event.preventDefault()
         setBusy(true); setError('')
         try {
-          onIssued(await api.post<Issued>(path, { email: email.trim(), role_ids: roles, group_ids: groups }))
+          onIssued(await api.post<Issued>(path, { email: email.trim(), role_ids: roles, group_ids: groups, locale }))
         } catch (e) { setError(message(e)) } finally { setBusy(false) }
       }}>
         <div className="space-y-1.5">
           <label className="text-sm font-medium" htmlFor="invite-email">{t('Email')}</label>
           <Input id="invite-email" type="email" required disabled={busy} value={email} onChange={e => setEmail(e.target.value)} autoComplete="off" />
+        </div>
+        <div className="space-y-1.5">
+          <label className="text-sm font-medium" htmlFor="invite-locale">{t('Language')}</label>
+          <select id="invite-locale" className={selectClass} disabled={busy} value={locale} onChange={e => setLocale(e.target.value)} aria-describedby="invite-locale-hint">
+            {languageOptions().map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          <p id="invite-locale-hint" className="text-xs text-muted-foreground">{languageHint.invitation()}</p>
         </div>
         <MultiPick label={t('Roles')} placeholder={t('Add a role…')} path={`${base}/roles`} values={roles} onChange={setRoles} disabled={busy} />
         <MultiPick label={t('Groups')} placeholder={t('Add a group…')} path={`${path.replace(/\/invitations$/, '')}/groups`} params={manualGroups} values={groups} onChange={setGroups} disabled={busy} />

@@ -25,8 +25,9 @@ import { HistorySection } from './history'
 import { ImpersonationBadge } from './activity'
 import { describeUserAgent } from '@/lib/user-agent'
 import { rich, t } from '@/lib/i18n'
+import { languageField, languageName } from '@/lib/languages'
 
-interface User { id: string; kind?: string; name: string; email: string; username?: string; external_id?: string; avatar_url?: string; active: boolean; email_verified?: boolean; otp_enabled?: boolean; phone?: string; phone_verified?: boolean; metadata?: Record<string, unknown> | null; profile?: Record<string, unknown> | null; failed_logins?: number; locked_until?: string | null; state?: string; last_signed_in_at?: string | null; terms_accepted_at?: string | null; home_organization_id?: string | null; password_change_required?: boolean }
+interface User { id: string; kind?: string; name: string; email: string; username?: string; external_id?: string; avatar_url?: string; locale?: string; active: boolean; email_verified?: boolean; otp_enabled?: boolean; phone?: string; phone_verified?: boolean; metadata?: Record<string, unknown> | null; profile?: Record<string, unknown> | null; failed_logins?: number; locked_until?: string | null; state?: string; last_signed_in_at?: string | null; terms_accepted_at?: string | null; home_organization_id?: string | null; password_change_required?: boolean }
 interface Org { id: string; name: string; active: boolean; membership_active?: boolean }
 interface Factor { id: string; kind: string; name?: string; passkey?: boolean; phone?: string; confirmed_at: string | null; last_used_at: string | null; created_at: string }
 interface Factors { factors: Factor[]; recovery_codes_remaining: number }
@@ -98,6 +99,7 @@ export default function UserDetailPage() {
         [t('Email code sign-in'), user.otp_enabled ? t('Allowed') : t('Off')],
         [t('Last sign-in'), user.last_signed_in_at ? <Time value={user.last_signed_in_at} /> : <span className="text-muted-foreground">{t('Never')}</span>],
         [t('Phone'), user.phone ? <span className="inline-flex flex-wrap items-center gap-2">{user.phone}{user.phone_verified ? <Badge variant="secondary" className="bg-success/10 text-success">{t('Verified')}</Badge> : <Badge variant="secondary">{t('Not verified')}</Badge>}</span> : <span className="text-muted-foreground">{t('None')}</span>],
+        [t('Language'), user.locale ? languageName(user.locale) : <span className="text-muted-foreground">{t('Not set')}</span>],
         ...(user.terms_accepted_at ? [[t('Terms accepted'), <Time value={user.terms_accepted_at} />] as [string, ReactNode]] : []),
       ]} />
     </DetailSection>
@@ -146,13 +148,14 @@ export default function UserDetailPage() {
       { name: 'phone', label: t('Phone'), optional: true, value: user.phone ?? '', hint: t('International format, e.g. +14155550100. Changing it clears verification; an enrolled SMS factor keeps its number.') },
       { name: 'phone_verified', label: t('Phone number verified'), type: 'checkbox', value: !!user.phone_verified, hint: t('Mark the number as confirmed without texting a code (recorded in the audit log). A new number starts unverified.') },
       { name: 'avatar_url', label: t('Avatar URL'), optional: true, value: user.avatar_url ?? '', hint: t('An https link to their picture. Users can change it themselves, and a social sign-in fills it when empty.') },
+      languageField(user.locale),
     ]} onClose={() => setEditing(false)} submit={async values => {
       const external_id = String(values.external_id ?? '').trim() || null // null removes it
       if (machine) { await api.patch(path, { name: values.name, external_id, avatar_url: String(values.avatar_url ?? '').trim() }); load(); return }
       const phone = String(values.phone ?? '').trim()
       const phoneChanged = phone !== (user.phone ?? '')
       const verified = !!values.phone_verified && phone !== ''
-      await api.patch(path, { name: values.name, otp_enabled: values.otp_enabled, phone, ...(verified !== (!phoneChanged && !!user.phone_verified) ? { phone_verified: verified } : {}), avatar_url: String(values.avatar_url ?? '').trim(), username: String(values.username ?? '').trim(), external_id }); load()
+      await api.patch(path, { name: values.name, otp_enabled: values.otp_enabled, phone, ...(verified !== (!phoneChanged && !!user.phone_verified) ? { phone_verified: verified } : {}), avatar_url: String(values.avatar_url ?? '').trim(), username: String(values.username ?? '').trim(), locale: String(values.locale ?? ''), external_id }); load()
     }} />}
     {suspend && (user.active
       ? <ConfirmDialog title={t('Suspend {{label}}?', { label })} description={t('They can no longer sign in and their sessions stop refreshing. You can reactivate them later.')} confirmLabel={t('Suspend')} onClose={() => setSuspend(false)} confirm={async () => { await api.post(`${path}/deactivate`); toast.success(t('User suspended')); load() }} />

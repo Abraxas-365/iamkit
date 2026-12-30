@@ -212,6 +212,9 @@ func New(deps Deps) Module {
 	deliverySvc.SetTemplates(templates)
 	service.SetDeliveryService(deliverySvc)
 	sms := authsvc.NewSMSService(authpg.NewSMSRepository(deps.DB), authsvc.SMSFactory(authsms.Factory(deps.Mail.SMSClient, deps.Mail.TwilioEndpoint)), deps.Cipher, branding, deps.Locale)
+	locales := authpg.NewUserLocales(deps.DB)
+	deliverySvc.SetUserLocales(locales)
+	sms.SetUserLocales(locales)
 	tokens := authsvc.NewTokens(repo, authjwt.New(deps.Keys, deps.Issuer), authsecret.Generator{}, deps.OAuthTokens)
 	if deps.Usage != nil {
 		service.SetUsage(deps.Usage)

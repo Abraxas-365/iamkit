@@ -205,6 +205,21 @@ func TestDeliverStampsEnvironment(t *testing.T) {
 	}
 }
 
+// Send adds the recipient's language; a failed lookup never stops the email.
+func TestSendCarriesUserLocale(t *testing.T) {
+	for _, c := range []userLocales{{locale: "es"}, {}, {err: errors.New("database down")}} {
+		global := &recordingDelivery{}
+		s := NewDeliveryService(&memDelivery{}, global, nil, nil, "")
+		s.SetUserLocales(c)
+		if err := s.Send(context.Background(), identity.NewEnvironmentID(), authentication.Message{Email: "a@acme.io", Purpose: "login", Locale: "fr"}); err != nil {
+			t.Fatal(err)
+		}
+		if got := global.got[0]; got.UserLocale != c.locale || got.Locale != "fr" {
+			t.Fatalf("%+v: sent %+v", c, got)
+		}
+	}
+}
+
 func TestDeliveryStatusProvider(t *testing.T) {
 	ctx, env := context.Background(), identity.NewEnvironmentID()
 	s := NewDeliveryService(&memDelivery{}, nil, nil, nil, "")

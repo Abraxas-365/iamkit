@@ -195,6 +195,31 @@ link, never the image, so host pictures on a CDN or your own storage.
 iam users update $USER --avatar-url https://cdn.example.com/u/ada.png
 ```
 
+## Language
+
+`locale` is a built-in field holding the user's preferred language: a BCP 47
+tag such as `es`, `es-PE` or `pt-BR` (`es_pe` is stored as `es-PE`), `""` when
+unknown. Machine users have none.
+
+- Operators set it on `POST`/`PATCH …/users` and in imports (`""` clears it),
+  in the console under **Language**; organization administrators on their home
+  users. IAMKit does not guess it from the browser.
+- An [invitation](../../reference/api/users-and-organizations.md#invitations)
+  takes a `locale` too: its email is in that language and the account it
+  creates keeps it. An existing account keeps its own.
+- Emails and texts IAMKit writes to the user are in this language unless the
+  request asks for another ([order](../platform/email-delivery.md#emails-iamkit-writes-smtp-resend)).
+  `es-PE` uses the Spanish texts; a language IAMKit has no texts in, or that
+  the environment does not enable, uses the environment's.
+- It is released as the OIDC `locale` claim with the `profile` scope. A user
+  schema property with `x-iamkit-claim: locale` replaces it.
+- Sign-in pages do not use it: until the person signs in they follow the
+  application and the browser ([language](../applications/hosted-login.md#language)).
+
+```sh
+iam users update $USER --locale es
+```
+
 ## Usernames
 
 A user may have a `username` besides their email: 3 to 64 lowercase letters,

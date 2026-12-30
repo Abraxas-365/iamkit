@@ -5065,6 +5065,9 @@
           "inviter": {
             "type": "string"
           },
+          "locale": {
+            "type": "string"
+          },
           "organization_id": {
             "description": "UUID (empty when unset)",
             "type": "string"
@@ -5098,6 +5101,7 @@
           "group_ids",
           "id",
           "inviter",
+          "locale",
           "organization_id",
           "revoked_at",
           "role_ids",
@@ -5119,6 +5123,9 @@
               "array",
               "null"
             ]
+          },
+          "locale": {
+            "type": "string"
           },
           "role_ids": {
             "items": {
@@ -5180,6 +5187,9 @@
           "link": {
             "type": "string"
           },
+          "locale": {
+            "type": "string"
+          },
           "organization_id": {
             "description": "UUID (empty when unset)",
             "type": "string"
@@ -5217,6 +5227,7 @@
           "group_ids",
           "id",
           "inviter",
+          "locale",
           "organization_id",
           "revoked_at",
           "role_ids",
@@ -6506,6 +6517,9 @@
               "null"
             ]
           },
+          "locale": {
+            "type": "string"
+          },
           "locked_until": {
             "format": "date-time",
             "type": [
@@ -6583,6 +6597,7 @@
           "id",
           "kind",
           "last_signed_in_at",
+          "locale",
           "metadata",
           "name",
           "otp_enabled",
@@ -12275,6 +12290,9 @@
               "null"
             ]
           },
+          "locale": {
+            "type": "string"
+          },
           "locked_until": {
             "format": "date-time",
             "type": [
@@ -12338,6 +12356,7 @@
           "id",
           "kind",
           "last_signed_in_at",
+          "locale",
           "metadata",
           "name",
           "otp_enabled",
@@ -12369,6 +12388,9 @@
             "type": "string"
           },
           "kind": {
+            "type": "string"
+          },
+          "locale": {
             "type": "string"
           },
           "metadata": {
@@ -12593,6 +12615,9 @@
               "null"
             ]
           },
+          "locale": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -12612,6 +12637,7 @@
           "id",
           "kind",
           "last_signed_in_at",
+          "locale",
           "name",
           "state",
           "username"
@@ -12640,6 +12666,12 @@
           },
           "home_organization_id": {
             "description": "UUID (empty when unset)",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "locale": {
             "type": [
               "string",
               "null"

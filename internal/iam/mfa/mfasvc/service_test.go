@@ -327,7 +327,7 @@ func (o *outbox) Email(_ context.Context, _ identity.EnvironmentID, email, purpo
 	o.sent = append(o.sent, sent{"email", email, purpose, code})
 	return nil
 }
-func (o *outbox) SMS(_ context.Context, _ identity.EnvironmentID, phone, purpose, code string) error {
+func (o *outbox) SMS(_ context.Context, _ identity.EnvironmentID, _ identity.UserID, phone, purpose, code string) error {
 	if o.fail != nil {
 		return o.fail
 	}

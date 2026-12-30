@@ -370,7 +370,7 @@ func (s *Service) send(ctx context.Context, tx mfa.Transaction, environment iden
 	out := authentication.CodeSent{Factor: f.Kind, ExpiresAt: expires.UTC()}
 	if f.Kind == mfa.KindSMS {
 		out.Destination = mfa.MaskPhone(f.Phone)
-		err = s.sender.SMS(ctx, environment, f.Phone, purpose, code)
+		err = s.sender.SMS(ctx, environment, user, f.Phone, purpose, code)
 	} else {
 		account, accountErr := s.repository.Account(ctx, environment, user)
 		if accountErr != nil {

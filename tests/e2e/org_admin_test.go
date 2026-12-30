@@ -74,6 +74,12 @@ func TestOrganizationAdministration(t *testing.T) {
 	if org["name"] != "Acme" || org["metadata"] != nil {
 		t.Fatalf("organization = %v", org)
 	}
+
+	// Administrators set the language of their home users.
+	e.Must("PATCH", admin+"/users/"+olga, aliceToken, fiber.Map{"locale": "pt_br"}, 204)
+	if got := e.Must("GET", admin+"/users/"+olga, aliceToken, nil, 200).JSON["locale"]; got != "pt-BR" {
+		t.Fatalf("locale = %v", got)
+	}
 	// The plain iam:members:* routes still need their own permissions.
 	e.Must("GET", "/api/v1/environments/"+e.EnvID+"/organizations/"+e.Org+"/members", aliceToken, nil, 403)
 
@@ -146,8 +152,8 @@ func TestOrganizationAdministration(t *testing.T) {
 
 	// Invitations carry only assignable roles.
 	e.Must("POST", admin+"/invitations", malloryToken, fiber.Map{"email": "ivan@example.com", "role_ids": []string{owner}}, 403)
-	inv := e.Must("POST", admin+"/invitations", malloryToken, fiber.Map{"email": "ivan@example.com", "role_ids": []string{viewer}}, 201).JSON
-	if !strings.HasPrefix(inv["token"].(string), "ik_inv_") {
+	inv := e.Must("POST", admin+"/invitations", malloryToken, fiber.Map{"email": "ivan@example.com", "role_ids": []string{viewer}, "locale": "es"}, 201).JSON
+	if !strings.HasPrefix(inv["token"].(string), "ik_inv_") || inv["locale"] != "es" {
 		t.Fatalf("invitation = %v", inv)
 	}
 	listed := e.Must("GET", admin+"/invitations", malloryToken, nil, 200).JSON

@@ -95,7 +95,7 @@ func (s *Service) Invite(ctx context.Context, b invitation.Boundary, m invitatio
 	}
 	inv := invitation.Invitation{
 		ID: identity.NewInvitationID(), Organization: b.Organization, Email: input.Email,
-		Roles: input.Roles, Groups: input.Groups, Inviter: m.Actor,
+		Roles: input.Roles, Groups: input.Groups, Locale: input.Locale, Inviter: m.Actor,
 		ExpiresAt: s.now().Add(config.InvitationTTL),
 	}
 	if err = tx.Create(ctx, b, m, inv, hash); err != nil {
@@ -166,7 +166,7 @@ func (s *Service) issue(ctx context.Context, b invitation.Boundary, id identity.
 	if err != nil {
 		slog.ErrorContext(ctx, "invitation inviter lookup failed", "invitation", id, "err", err)
 	}
-	mail := invitation.Mail{Email: inv.Email, Token: token, Link: out.Link, Organization: orgName, OrganizationID: b.Organization, Inviter: inviter, ExpiresAt: inv.ExpiresAt}
+	mail := invitation.Mail{Email: inv.Email, Token: token, Link: out.Link, Organization: orgName, OrganizationID: b.Organization, Inviter: inviter, ExpiresAt: inv.ExpiresAt, Locale: inv.Locale}
 	switch err = s.mailer.Send(ctx, b.Environment, mail); {
 	case errors.Is(err, invitation.ErrNotDelivered):
 		// Nothing delivers this environment's email: the inviter shares

@@ -200,10 +200,10 @@ type Transaction interface {
 }
 
 // Sender delivers second-factor codes: by email to the user's address, by
-// SMS to a phone number. purpose is PurposeLogin or PurposePhone.
+// SMS to a phone number of user. purpose is PurposeLogin or PurposePhone.
 type Sender interface {
 	Email(ctx context.Context, environment identity.EnvironmentID, email, purpose, code string) error
-	SMS(ctx context.Context, environment identity.EnvironmentID, phone, purpose, code string) error
+	SMS(ctx context.Context, environment identity.EnvironmentID, user identity.UserID, phone, purpose, code string) error
 }
 
 // TOTP generates and checks RFC 6238 codes.

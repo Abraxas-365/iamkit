@@ -9592,6 +9592,7 @@ export interface components {
             /** @description UUID (empty when unset) */
             id: string;
             inviter: string;
+            locale: string;
             /** @description UUID (empty when unset) */
             organization_id: string;
             /** Format: date-time */
@@ -9602,6 +9603,7 @@ export interface components {
         InvitationInputInput: {
             email?: string;
             group_ids?: string[] | null;
+            locale?: string;
             role_ids?: string[] | null;
         };
         InvitationIssued: {
@@ -9620,6 +9622,7 @@ export interface components {
             id: string;
             inviter: string;
             link?: string;
+            locale: string;
             /** @description UUID (empty when unset) */
             organization_id: string;
             /** Format: date-time */
@@ -9980,6 +9983,7 @@ export interface components {
             kind: string;
             /** Format: date-time */
             last_signed_in_at: string | null;
+            locale: string;
             /** Format: date-time */
             locked_until?: string | null;
             metadata: unknown | null;
@@ -11448,6 +11452,7 @@ export interface components {
             kind: string;
             /** Format: date-time */
             last_signed_in_at: string | null;
+            locale: string;
             /** Format: date-time */
             locked_until?: string | null;
             metadata: unknown | null;
@@ -11470,6 +11475,7 @@ export interface components {
             /** @description UUID (empty when unset) */
             home_organization_id?: string;
             kind?: string;
+            locale?: string;
             metadata?: unknown | null;
             name?: string;
             otp_enabled?: boolean;
@@ -11530,6 +11536,7 @@ export interface components {
             kind: string;
             /** Format: date-time */
             last_signed_in_at: string | null;
+            locale: string;
             name: string;
             state: string;
             username: string;
@@ -11540,6 +11547,7 @@ export interface components {
             external_id?: string | null;
             /** @description UUID (empty when unset) */
             home_organization_id?: string | null;
+            locale?: string | null;
             metadata?: unknown | null;
             name?: string | null;
             otp_enabled?: boolean | null;

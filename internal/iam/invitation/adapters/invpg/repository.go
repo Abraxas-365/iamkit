@@ -46,7 +46,7 @@ func conflict(err error) error {
 	return failure(err)
 }
 
-const columns = `i.id,i.organization_id,i.email,i.role_ids,i.group_ids,i.inviter,i.expires_at,i.accepted_at,i.accepted_user_id,i.revoked_at,i.created_at`
+const columns = `i.id,i.organization_id,i.email,i.role_ids,i.group_ids,i.locale,i.inviter,i.expires_at,i.accepted_at,i.accepted_user_id,i.revoked_at,i.created_at`
 
 // row maps the uuid[] columns, which identity IDs cannot scan directly.
 type row struct {
@@ -256,9 +256,9 @@ func (t *Transaction) ExpirePending(ctx context.Context, b invitation.Boundary, 
 }
 
 func (t *Transaction) Create(ctx context.Context, b invitation.Boundary, m invitation.Mutation, inv invitation.Invitation, hash []byte) error {
-	_, err := t.tx.ExecContext(ctx, `INSERT INTO invitations(id,environment_id,organization_id,email,role_ids,group_ids,inviter,token_hash,expires_at)
-		VALUES($1,$2,$3,$4,$5::uuid[],$6::uuid[],$7,$8,$9)`,
-		inv.ID, b.Environment, b.Organization, inv.Email, ids(inv.Roles), ids(inv.Groups), inv.Inviter, hash, inv.ExpiresAt)
+	_, err := t.tx.ExecContext(ctx, `INSERT INTO invitations(id,environment_id,organization_id,email,role_ids,group_ids,inviter,token_hash,expires_at,locale)
+		VALUES($1,$2,$3,$4,$5::uuid[],$6::uuid[],$7,$8,$9,$10)`,
+		inv.ID, b.Environment, b.Organization, inv.Email, ids(inv.Roles), ids(inv.Groups), inv.Inviter, hash, inv.ExpiresAt, inv.Locale)
 	if err != nil {
 		return conflict(err)
 	}
@@ -301,8 +301,8 @@ func (t *Transaction) Join(ctx context.Context, j invitation.Joining) error {
 	inv := j.Invitation
 	var err error
 	if j.NewUser {
-		_, err = t.tx.ExecContext(ctx, `INSERT INTO users(id,environment_id,email,name,password_hash,email_verified,home_organization_id) VALUES($1,$2,$3,$4,$5,true,$6)`,
-			j.User, j.Environment, inv.Email, j.Name, j.PasswordHash, inv.Organization)
+		_, err = t.tx.ExecContext(ctx, `INSERT INTO users(id,environment_id,email,name,password_hash,email_verified,home_organization_id,locale) VALUES($1,$2,$3,$4,$5,true,$6,$7)`,
+			j.User, j.Environment, inv.Email, j.Name, j.PasswordHash, inv.Organization, inv.Locale)
 	} else {
 		_, err = t.tx.ExecContext(ctx, `UPDATE users SET email_verified=true WHERE environment_id=$1 AND id=$2`, j.Environment, j.User)
 	}

@@ -70,7 +70,7 @@ func NewDiscovery(issuer string) Discovery {
 		RevocationEndpointAuthMethodsSupported:          []string{"none", "client_secret_basic", "client_secret_post", "private_key_jwt"},
 		RevocationEndpointAuthSigningAlgValuesSupported: identity.AssertionAlgorithms,
 		ScopesSupported:                                 []string{"openid", "profile", "email", "phone", "offline_access"},
-		ClaimsSupported:                                 []string{"sub", "iss", "aud", "exp", "iat", "auth_time", "nonce", "amr", "sid", "name", "picture", "preferred_username", "email", "email_verified", "phone_number", "phone_number_verified", "environment_id", "organization_id"},
+		ClaimsSupported:                                 []string{"sub", "iss", "aud", "exp", "iat", "auth_time", "nonce", "amr", "sid", "name", "picture", "preferred_username", "locale", "email", "email_verified", "phone_number", "phone_number_verified", "environment_id", "organization_id"},
 		CodeChallengeMethodsSupported:                   []string{"S256"},
 		PromptValuesSupported:                           PromptValues(),
 		BackchannelLogoutSupported:                      true,

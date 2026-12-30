@@ -25,7 +25,7 @@ const (
 // they may change their own email from session.
 func (t *Transaction) EmailAccount(ctx context.Context, environment identity.EnvironmentID, user identity.UserID, session identity.SessionID) (authentication.EmailAccount, error) {
 	var row authentication.EmailAccount
-	err := t.tx.GetContext(ctx, &row, `SELECT coalesce(u.email,'') AS email,
+	err := t.tx.GetContext(ctx, &row, `SELECT coalesce(u.email,'') AS email,u.locale,
 		EXISTS(SELECT 1 FROM sessions s WHERE s.id=$3 AND s.environment_id=$1 AND s.user_id=u.id AND s.revoked_at IS NULL AND s.expires_at>now()
 			AND s.protected_resource_id IS NULL AND s.parent_session_id IS NULL AND s.api_key_id IS NULL AND s.actor_id IS NULL AND s.actor_account_id IS NULL
 			AND (s.oauth_client_id IS NULL OR EXISTS(SELECT 1 FROM oauth_clients oc WHERE oc.id=s.oauth_client_id AND oc.environment_id=s.environment_id

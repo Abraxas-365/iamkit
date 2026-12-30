@@ -28,10 +28,15 @@ type SMSService struct {
 	locale   string
 	now      func() time.Time
 	usage    authentication.Usage
+	// locales reads the recipient's language (nil: unknown).
+	locales authentication.UserLocales
 }
 
 // SetUsage enforces sms_per_day on SendSMS and counts delivered texts.
 func (s *SMSService) SetUsage(u authentication.Usage) { s.usage = u }
+
+// SetUserLocales makes SendSMS write to users in their preferred language.
+func (s *SMSService) SetUserLocales(l authentication.UserLocales) { s.locales = l }
 
 // NewSMSService: branding (optional) names the app in the text and picks
 // its language, else locale.
@@ -137,7 +142,7 @@ func (s *SMSService) TestSMS(ctx context.Context, m authentication.Mutation, inp
 		return authentication.Attempt{}, err
 	}
 	phone, _ := identity.Phone(input.Phone)
-	attempt, _ := s.deliver(ctx, m.Environment, phone, authentication.PurposeTest, "")
+	attempt, _ := s.deliver(ctx, m.Environment, "", phone, authentication.PurposeTest, "")
 	m.Action, m.Target = authentication.ActionSMSTest, attempt.Source
 	if err := s.repo.Audit(ctx, m); err != nil {
 		return authentication.Attempt{}, err
@@ -145,7 +150,7 @@ func (s *SMSService) TestSMS(ctx context.Context, m authentication.Mutation, inp
 	return attempt, nil
 }
 
-func (s *SMSService) SendSMS(ctx context.Context, environment identity.EnvironmentID, phone, purpose, code string) error {
+func (s *SMSService) SendSMS(ctx context.Context, environment identity.EnvironmentID, user identity.UserID, phone, purpose, code string) error {
 	if !authentication.ValidSMSPurpose(purpose) || purpose == authentication.PurposeTest {
 		return errx.Internal("unknown SMS purpose " + purpose)
 	}
@@ -154,13 +159,20 @@ func (s *SMSService) SendSMS(ctx context.Context, environment identity.Environme
 			return err
 		}
 	}
-	_, err := s.deliver(ctx, environment, phone, purpose, code)
+	userLocale := ""
+	if s.locales != nil {
+		var err error
+		if userLocale, err = s.locales.UserLocale(ctx, environment, user); err != nil {
+			slog.WarnContext(ctx, "user language unavailable, using the environment's", "environment", environment, "err", err)
+		}
+	}
+	_, err := s.deliver(ctx, environment, userLocale, phone, purpose, code)
 	return err
 }
 
 // Body is the text of an SMS: the app name, the code and its purpose, in
-// the environment's language.
-func (s *SMSService) Body(ctx context.Context, environment identity.EnvironmentID, purpose, code string) string {
+// the user's language, else the environment's.
+func (s *SMSService) Body(ctx context.Context, environment identity.EnvironmentID, userLocale, purpose, code string) string {
 	name, locale, languages := "", "", []string(nil)
 	if s.branding != nil {
 		if b, err := s.branding.Brand(ctx, environment, identity.OrganizationID{}); err == nil {
@@ -170,7 +182,7 @@ func (s *SMSService) Body(ctx context.Context, environment identity.EnvironmentI
 	if name == "" {
 		name = "IAMKit"
 	}
-	locale = i18n.Negotiate(languages, locale, s.locale)
+	locale = i18n.Negotiate(languages, userLocale, locale, s.locale)
 	if purpose == authentication.PurposeTest {
 		return i18n.T(locale, "sms.test", name)
 	}
@@ -179,7 +191,7 @@ func (s *SMSService) Body(ctx context.Context, environment identity.EnvironmentI
 
 // deliver sends through the environment's provider and records the attempt
 // (best effort).
-func (s *SMSService) deliver(ctx context.Context, environment identity.EnvironmentID, phone, purpose, code string) (authentication.Attempt, error) {
+func (s *SMSService) deliver(ctx context.Context, environment identity.EnvironmentID, userLocale, phone, purpose, code string) (authentication.Attempt, error) {
 	start := s.now()
 	source := authentication.SourceNone
 	var sender authentication.SMSDelivery
@@ -192,7 +204,7 @@ func (s *SMSService) deliver(ctx context.Context, environment identity.Environme
 		err = authentication.ErrSMSNotConfigured()
 	}
 	if err == nil {
-		err = sender.SendSMS(ctx, authentication.SMS{Phone: phone, Purpose: purpose, Code: code, Body: s.Body(ctx, environment, purpose, code), Environment: environment})
+		err = sender.SendSMS(ctx, authentication.SMS{Phone: phone, Purpose: purpose, Code: code, Body: s.Body(ctx, environment, userLocale, purpose, code), Environment: environment})
 	}
 	attempt := authentication.Attempt{Source: source, Purpose: purpose, Delivered: err == nil, LatencyMS: int(s.now().Sub(start).Milliseconds()), At: start.UTC()}
 	if err != nil {

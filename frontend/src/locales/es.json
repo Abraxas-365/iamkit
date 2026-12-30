@@ -3631,5 +3631,8 @@
   "“{{current}}” is not an enabled language; the automatic language applies until you choose another.": "“{{current}}” no es un idioma activado; se aplica el idioma automático hasta que elijas otro.",
   "“{{current}}” is not an enabled language; the inherited language applies until you choose another.": "“{{current}}” no es un idioma activado; se aplica el idioma heredado hasta que elijas otro.",
   "↑↓ to move": "↑↓ para moverte",
-  "↵ to open": "↵ para abrir"
+  "↵ to open": "↵ para abrir",
+  "Emails and texts to this person are in this language when the environment offers it; otherwise in the environment’s. Applications read it as the locale claim.": "Los correos y SMS a esta persona van en este idioma si el entorno lo ofrece; si no, en el del entorno. Las aplicaciones lo leen como el claim locale.",
+  "For the invitation email and the account it creates. Not set: the organization’s or the environment’s language.": "Para el correo de invitación y la cuenta que crea. Sin definir: el idioma de la organización o del entorno.",
+  "Not set": "Sin definir"
 }

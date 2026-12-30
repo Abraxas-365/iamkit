@@ -93,6 +93,7 @@ type OrgUser struct {
 	Username           string `json:"username,omitempty"`
 	ExternalID         string `json:"external_id,omitempty"`
 	AvatarURL          string `json:"avatar_url,omitempty"`
+	Locale             string `json:"locale,omitempty"`
 	Active             bool   `json:"active"`
 	State              string `json:"state,omitempty"`
 	HomeOrganizationID string `json:"home_organization_id,omitempty"`
@@ -109,6 +110,7 @@ type CreateOrgUser struct {
 	Password  string `json:"password,omitempty"`
 	Username  string `json:"username,omitempty"`
 	AvatarURL string `json:"avatar_url,omitempty"`
+	Locale    string `json:"locale,omitempty"`
 }
 
 // UpdateOrgUser changes a home user's record; nil fields stay unchanged.
@@ -117,6 +119,7 @@ type UpdateOrgUser struct {
 	Username  *string `json:"username,omitempty"`
 	AvatarURL *string `json:"avatar_url,omitempty"`
 	Phone     *string `json:"phone,omitempty"`
+	Locale    *string `json:"locale,omitempty"`
 }
 
 // OrgRole is a role organization administrators may assign.
@@ -147,6 +150,8 @@ type OrgInvite struct {
 	Email    string   `json:"email"`
 	RoleIDs  []string `json:"role_ids,omitempty"`
 	GroupIDs []string `json:"group_ids,omitempty"`
+	// Locale is the invitee's language, a tag such as "es" (optional).
+	Locale string `json:"locale,omitempty"`
 }
 
 // OrgInvitation is an invitation; Token is returned once, on creation or
@@ -157,6 +162,7 @@ type OrgInvitation struct {
 	Status    string   `json:"status"`
 	RoleIDs   []string `json:"role_ids"`
 	GroupIDs  []string `json:"group_ids"`
+	Locale    string   `json:"locale,omitempty"`
 	Token     string   `json:"token,omitempty"`
 	Link      string   `json:"link,omitempty"`
 	ExpiresAt string   `json:"expires_at,omitempty"`

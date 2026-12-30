@@ -115,7 +115,7 @@ Content-Type: application/json
 
 Each row is a [user create](../../reference/api/users-and-organizations.md#users):
 `name`, `email`, `username`, `external_id`, `home_organization_id`,
-`otp_enabled`, `avatar_url` and these fields, which regular `POST …/users`
+`otp_enabled`, `avatar_url`, `locale` and these fields, which regular `POST …/users`
 accepts too:
 
 | Field | Meaning |

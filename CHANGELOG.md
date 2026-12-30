@@ -4,6 +4,18 @@ Changes that can affect existing deployments, newest first. Each entry lists
 its **incompatible changes** first: what behaved differently before, and what
 to do about it.
 
+## Unreleased — Language of each user
+
+### Added
+
+- Users have a preferred language, `locale` (a tag such as `es` or `pt-BR`), in
+  the management and organization administration APIs, imports, console, CLI and
+  SDKs. Emails and texts IAMKit writes to them use it unless the request asks
+  for another language, and it is released as the OIDC `locale` claim with the
+  `profile` scope. It is empty for existing users: nothing changes until it is
+  set (migration 033).
+- Invitations take a `locale` for their email and the account they create.
+
 ## Unreleased — Users change their own email
 
 ### Added

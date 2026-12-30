@@ -47,13 +47,16 @@ type Invitation struct {
 	Email        string                  `json:"email" db:"email"`
 	Roles        []identity.RoleID       `json:"role_ids" db:"-"`
 	Groups       []identity.GroupID      `json:"group_ids" db:"-"`
-	Inviter      string                  `json:"inviter" db:"inviter"`
-	ExpiresAt    time.Time               `json:"expires_at" db:"expires_at"`
-	AcceptedAt   *time.Time              `json:"accepted_at" db:"accepted_at"`
-	AcceptedUser identity.UserID         `json:"accepted_user_id,omitempty" db:"accepted_user_id"`
-	RevokedAt    *time.Time              `json:"revoked_at" db:"revoked_at"`
-	Created      time.Time               `json:"created_at" db:"created_at"`
-	Status       string                  `json:"status" db:"-"`
+	// Locale is the language of the email and of the account acceptance
+	// creates, a BCP 47 tag ("" when the inviter chose none).
+	Locale       string          `json:"locale" db:"locale"`
+	Inviter      string          `json:"inviter" db:"inviter"`
+	ExpiresAt    time.Time       `json:"expires_at" db:"expires_at"`
+	AcceptedAt   *time.Time      `json:"accepted_at" db:"accepted_at"`
+	AcceptedUser identity.UserID `json:"accepted_user_id,omitempty" db:"accepted_user_id"`
+	RevokedAt    *time.Time      `json:"revoked_at" db:"revoked_at"`
+	Created      time.Time       `json:"created_at" db:"created_at"`
+	Status       string          `json:"status" db:"-"`
 }
 
 // State derives the status at now.
@@ -78,15 +81,21 @@ type Input struct {
 	Email  string             `json:"email"`
 	Roles  []identity.RoleID  `json:"role_ids"`
 	Groups []identity.GroupID `json:"group_ids"`
+	// Locale is the invitee's language (optional, see identity.Locale).
+	Locale string `json:"locale"`
 }
 
-// Validate normalizes the email and removes duplicate references.
+// Validate normalizes the email and language and removes duplicate
+// references.
 func (i *Input) Validate() error {
 	email, err := identity.Email(i.Email)
 	if err != nil {
 		return errx.Validation("email must be a valid address")
 	}
 	i.Email = email
+	if i.Locale, err = identity.Locale(i.Locale); err != nil {
+		return err
+	}
 	if len(i.Roles) > MaxReferences || len(i.Groups) > MaxReferences {
 		return errx.Validation("at most 50 role_ids and 50 group_ids")
 	}
@@ -143,6 +152,7 @@ type Mail struct {
 	OrganizationID identity.OrganizationID
 	Inviter        string
 	ExpiresAt      time.Time
+	Locale         string
 }
 
 // Acceptance is the public accept payload.

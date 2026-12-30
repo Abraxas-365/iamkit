@@ -214,15 +214,20 @@ Emails have an HTML and a plain-text part, in the environment's **branding**
 do not apply) and **language**:
 
 1. the language the request asked for: `locale` on
-   `POST /identity/v1/challenges`, or the hosted login's `ui_locales`;
-2. the environment's language — `locale` in
+   `POST /identity/v1/challenges` or on the invitation, or the language of the
+   hosted page;
+2. the [preferred language](../organizations/user-profiles.md#language) of the
+   account with that address (its `locale`);
+3. the environment's language, or the inviting organization's — `locale` in
    `PUT …/login-settings` (the **Language** setting of the hosted login
    default style, which also sets the language of the hosted pages; `""` =
    server default; `GET …/login-settings/locales` lists the choices);
-3. the deployment's default, `IAMKIT_DEFAULT_LOCALE`, then English.
+4. the deployment's default, `IAMKIT_DEFAULT_LOCALE`, then English.
+
+A language the environment does not offer is skipped.
 
 Available languages: the 23 of the [hosted pages](../applications/hosted-login.md#language)
-(`GET …/login-settings/locales`). Invitations use steps 2–3.
+(`GET …/login-settings/locales`). SMS texts use steps 2–4.
 
 `GET /delivery/preview?purpose=invitation&locale=es` returns
 `{"subject","html","text"}`: a sample email with the saved branding and wording

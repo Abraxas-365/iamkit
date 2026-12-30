@@ -131,6 +131,7 @@ func (s *Service) create(ctx context.Context, environment identity.EnvironmentID
 	input.Email, _ = identity.Email(input.Email)             // validated
 	input.AvatarURL, _ = identity.AvatarURL(input.AvatarURL) // validated
 	input.Username, _ = identity.Username(input.Username)
+	input.Locale, _ = identity.Locale(input.Locale) // validated
 	hash := input.PasswordHash
 	if input.Password != "" {
 		if err = s.checkPassword(ctx, environment, input.HomeOrganization, input.Password); err != nil {
@@ -184,13 +185,13 @@ func (s *Service) Update(ctx context.Context, mutation user.Mutation, id identit
 	if err != nil {
 		return err
 	}
-	if input.Phone != nil || input.PhoneVerified != nil || input.Username != nil || input.OTPEnabled != nil {
+	if input.Phone != nil || input.PhoneVerified != nil || input.Username != nil || input.Locale != nil || input.OTPEnabled != nil {
 		current, err := s.repository.Find(ctx, mutation.Environment, id)
 		if err != nil {
 			return err
 		}
-		if current.Kind == user.KindMachine && ((input.Phone != nil && *input.Phone != "") || (input.PhoneVerified != nil && *input.PhoneVerified) || (input.Username != nil && *input.Username != "") || (input.OTPEnabled != nil && *input.OTPEnabled)) {
-			return errx.Validation("machine users have no phone, username or second factor")
+		if current.Kind == user.KindMachine && ((input.Phone != nil && *input.Phone != "") || (input.PhoneVerified != nil && *input.PhoneVerified) || (input.Username != nil && *input.Username != "") || (input.Locale != nil && *input.Locale != "") || (input.OTPEnabled != nil && *input.OTPEnabled)) {
+			return errx.Validation("machine users have no phone, username, locale or second factor")
 		}
 	}
 	return s.repository.Update(ctx, mutation, id, input)
@@ -436,6 +437,9 @@ func (s *Service) Claims(ctx context.Context, environment identity.EnvironmentID
 	}
 	if found.Username != "" {
 		out["preferred_username"], _ = json.Marshal(found.Username)
+	}
+	if found.Locale != "" {
+		out["locale"], _ = json.Marshal(found.Locale)
 	}
 	maps.Copy(out, user.ClaimedProfile(profile, properties))
 	return out, nil

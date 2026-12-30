@@ -32,10 +32,16 @@ type DeliveryService struct {
 	globalProvider string
 	// usage meters sends (nil: none).
 	usage authentication.Usage
+	// locales reads the recipient's language (nil: unknown).
+	locales authentication.UserLocales
 }
 
 // SetUsage enforces emails_per_day on Send and counts delivered emails.
 func (s *DeliveryService) SetUsage(u authentication.Usage) { s.usage = u }
+
+// SetUserLocales makes Send write to users in their preferred language when
+// the message does not ask for another.
+func (s *DeliveryService) SetUserLocales(l authentication.UserLocales) { s.locales = l }
 
 var _ authentication.DeliveryConfigCommands = (*DeliveryService)(nil)
 var _ authentication.DeliveryConfigQueries = (*DeliveryService)(nil)
@@ -248,6 +254,13 @@ func (s *DeliveryService) Send(ctx context.Context, environmentID identity.Envir
 		if err := s.usage.Admit(ctx, environmentID, usage.LimitEmails); err != nil {
 			return err
 		}
+	}
+	if s.locales != nil && m.UserLocale == "" {
+		locale, err := s.locales.EmailLocale(ctx, environmentID, m.Email)
+		if err != nil {
+			slog.WarnContext(ctx, "user language unavailable, using the environment's", "environment", environmentID, "err", err)
+		}
+		m.UserLocale = locale
 	}
 	_, err := s.deliver(ctx, environmentID, m)
 	return err

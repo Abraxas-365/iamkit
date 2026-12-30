@@ -26,6 +26,8 @@ type UserPatch struct {
 	PhoneVerified *bool `json:"phone_verified,omitempty"`
 	// AvatarURL sets the picture, an https URL ("" removes it).
 	AvatarURL *string `json:"avatar_url,omitempty"`
+	// Locale sets the preferred language ("" clears it).
+	Locale *string `json:"locale,omitempty"`
 	// Username sets the username ("" removes it).
 	Username *string `json:"username,omitempty"`
 	// ExternalID sets the user's identifier in your own system ("" removes
@@ -632,6 +634,7 @@ type Invitation struct {
 	Email          string     `json:"email"`
 	RoleIDs        []string   `json:"role_ids"`
 	GroupIDs       []string   `json:"group_ids"`
+	Locale         string     `json:"locale,omitempty"`
 	Inviter        string     `json:"inviter"`
 	ExpiresAt      time.Time  `json:"expires_at"`
 	AcceptedAt     *time.Time `json:"accepted_at"`
@@ -656,6 +659,9 @@ type InvitationInput struct {
 	Email    string   `json:"email"`
 	RoleIDs  []string `json:"role_ids,omitempty"`
 	GroupIDs []string `json:"group_ids,omitempty"`
+	// Locale is the invitee's language, a tag such as "es" (optional): the
+	// invitation email and the account it creates.
+	Locale string `json:"locale,omitempty"`
 }
 
 func (e Environment) Invite(ctx context.Context, org string, input InvitationInput) (IssuedInvitation, error) {

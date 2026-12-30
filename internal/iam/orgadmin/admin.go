@@ -127,11 +127,12 @@ type NewUser struct {
 	Password  string `json:"password"`
 	Username  string `json:"username"`
 	AvatarURL string `json:"avatar_url"`
+	Locale    string `json:"locale"`
 }
 
 // Create is the user create for the organization.
 func (n NewUser) Create(organization identity.OrganizationID) user.Create {
-	return user.Create{Email: n.Email, Name: n.Name, Password: n.Password, Username: n.Username, AvatarURL: n.AvatarURL, HomeOrganization: organization}
+	return user.Create{Email: n.Email, Name: n.Name, Password: n.Password, Username: n.Username, AvatarURL: n.AvatarURL, Locale: n.Locale, HomeOrganization: organization}
 }
 
 func (n NewUser) Validate() error { return n.Create(identity.OrganizationID{}).Validate() }
@@ -151,15 +152,16 @@ type UserChange struct {
 	Phone     *string `json:"phone"`
 	AvatarURL *string `json:"avatar_url"`
 	Username  *string `json:"username"`
+	Locale    *string `json:"locale"`
 }
 
 // Update is the user update the change makes.
 func (c UserChange) Update() user.Update {
-	return user.Update{Name: c.Name, Phone: c.Phone, AvatarURL: c.AvatarURL, Username: c.Username}
+	return user.Update{Name: c.Name, Phone: c.Phone, AvatarURL: c.AvatarURL, Username: c.Username, Locale: c.Locale}
 }
 
 func (c UserChange) Validate() error {
-	if c.Name == nil && c.Phone == nil && c.AvatarURL == nil && c.Username == nil {
+	if c.Name == nil && c.Phone == nil && c.AvatarURL == nil && c.Username == nil && c.Locale == nil {
 		return errx.Validation("no changes requested")
 	}
 	return c.Update().Normalize().Validate()

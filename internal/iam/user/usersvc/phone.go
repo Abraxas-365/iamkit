@@ -58,7 +58,7 @@ func (s *Phones) StartPhoneVerification(ctx context.Context, m user.Mutation, id
 	}
 	// The code is stored before it is sent: a failed text leaves nothing
 	// usable, and the cooldown still applies.
-	if err = s.sms.SendSMS(ctx, m.Environment, phone, user.PurposePhone, code); err != nil {
+	if err = s.sms.SendSMS(ctx, m.Environment, id, phone, user.PurposePhone, code); err != nil {
 		return user.PhoneCodeSent{}, err
 	}
 	return user.PhoneCodeSent{Destination: user.MaskPhone(phone), ExpiresAt: sent.Expires.UTC()}, nil

@@ -16,8 +16,8 @@ import (
 // Message is what the mail webhook receives. Challenge messages carry a
 // Code; invitation messages carry the Token and a Link (the environment's
 // invitation_url, else IAMKit's hosted page). Empty fields are omitted so the
-// challenge payload stays {email,purpose,code}. Environment and Locale are
-// for providers that render the email and never reach the webhook.
+// challenge payload stays {email,purpose,code}. Environment and the locales
+// are for providers that render the email and never reach the webhook.
 type Message struct {
 	Email        string     `json:"email"`
 	Purpose      string     `json:"purpose"`
@@ -39,7 +39,11 @@ type Message struct {
 	NewEmail string `json:"new_email,omitempty"`
 
 	Environment identity.EnvironmentID `json:"-"`
-	Locale      string                 `json:"-"` // requested language; "" = environment default
+	Locale      string                 `json:"-"` // requested language; "" = the user's, else the environment default
+	// UserLocale is the recipient's preferred language. The delivery service
+	// looks it up by address; senders set it when the address is not the
+	// account's (an email change).
+	UserLocale string `json:"-"`
 	// OrganizationID brands the email with the organization's overrides
 	// (invitations into it); zero keeps the environment brand.
 	OrganizationID identity.OrganizationID `json:"-"`

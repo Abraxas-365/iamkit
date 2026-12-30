@@ -114,3 +114,15 @@ it('lists the external ID next to the email', async () => {
   open('users')
   expect(await screen.findByText('alice@example.com · ID crm-42')).toBeTruthy()
 })
+
+it('sets the language and keeps one IAMKit has no texts in', async () => {
+  user = { ...user, locale: 'qu' }
+  open('users/u1')
+  expect(await screen.findByText('Quechua')).toBeTruthy()
+  await userEvent.click(screen.getAllByRole('button', { name: 'Edit' })[0])
+  const select = screen.getByLabelText(/^Language/) as HTMLSelectElement
+  expect(select.value).toBe('qu')
+  await userEvent.selectOptions(select, 'Spanish')
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(patches.at(-1)).toMatchObject({ locale: 'es' }))
+})

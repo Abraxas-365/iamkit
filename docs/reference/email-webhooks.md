@@ -63,7 +63,7 @@ The SMS provider `webhook` (`PUT …/sms`) receives the same signed POST
 (signature keyed with the SMS webhook token) with
 `{"phone":"+15551234567","purpose":"mfa","code":"123456","body":"…"}`.
 Purposes: `mfa`, `phone_verification` (confirming a new number) and `test`
-(no code). `body` is IAMKit's text in the environment's language; send it or
+(no code). `body` is IAMKit's text in the user's language (their `locale`), else the environment's; send it or
 write your own. Answer 2xx.
 
 Test sends from the console (`POST …/delivery/test`) use purpose `test` with

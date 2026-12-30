@@ -173,7 +173,7 @@ func usersGetCmd() *cobra.Command {
 }
 
 func usersCreateCmd() *cobra.Command {
-	var name, email, password, avatar, username, home, externalID string
+	var name, email, password, avatar, username, home, externalID, locale string
 	var otpEnabled bool
 	cmd := &cobra.Command{
 		Use:   "create",
@@ -200,6 +200,9 @@ func usersCreateCmd() *cobra.Command {
 			if home != "" {
 				body["home_organization_id"] = home
 			}
+			if locale != "" {
+				body["locale"] = locale
+			}
 			data, err := c.post(envPath()+"/users", body)
 			if err != nil {
 				return err
@@ -216,6 +219,7 @@ func usersCreateCmd() *cobra.Command {
 	cmd.Flags().StringVar(&username, "username", "", "Username to sign in with besides the email (optional)")
 	cmd.Flags().StringVar(&externalID, "external-id", "", "Identifier of the user in your own system (optional, unique in the environment)")
 	cmd.Flags().StringVar(&home, "home-organization", "", "Organization that owns the record; the user joins it and its administrators may edit the user")
+	cmd.Flags().StringVar(&locale, "locale", "", "Preferred language, a tag such as es or pt-BR (optional)")
 	cmd.MarkFlagRequired("name")
 	cmd.MarkFlagRequired("email")
 	return cmd
@@ -225,7 +229,7 @@ func usersUpdateCmd() *cobra.Command {
 	var name string
 	var active string
 	var otpEnabled string
-	var phone, phoneVerified, avatar, username, home, externalID string
+	var phone, phoneVerified, avatar, username, home, externalID, locale string
 	cmd := &cobra.Command{
 		Use:   "update USER_ID",
 		Short: "Update a user",
@@ -265,6 +269,9 @@ func usersUpdateCmd() *cobra.Command {
 			if cmd.Flags().Changed("home-organization") {
 				body["home_organization_id"] = home
 			}
+			if cmd.Flags().Changed("locale") {
+				body["locale"] = locale
+			}
 			_, err := c.patch(envPath()+"/users/"+args[0], body)
 			if err != nil {
 				return err
@@ -282,6 +289,7 @@ func usersUpdateCmd() *cobra.Command {
 	cmd.Flags().StringVar(&username, "username", "", `Username ("" removes it)`)
 	cmd.Flags().StringVar(&externalID, "external-id", "", `Identifier of the user in your own system ("" removes it)`)
 	cmd.Flags().StringVar(&home, "home-organization", "", `Organization that owns the record, one the user belongs to ("" clears it)`)
+	cmd.Flags().StringVar(&locale, "locale", "", `Preferred language, a tag such as es or pt-BR ("" clears it)`)
 	return cmd
 }
 

@@ -73,7 +73,7 @@ Discovery advertises `userinfo_endpoint`, `introspection_endpoint`,
 are only ever added.
 
 **UserInfo** answers `sub`, `environment_id` and `organization_id` always,
-`name`, `picture` (when the user has an avatar) and `preferred_username` (when they have a username) with the `profile` scope (plus the [user schema's](../../guides/organizations/user-profiles.md) `x-iamkit-claim`
+`name`, `picture` (when the user has an avatar), `preferred_username` (when they have a username) and `locale` (when their [language](../../guides/organizations/user-profiles.md#language) is known) with the `profile` scope (plus the [user schema's](../../guides/organizations/user-profiles.md) `x-iamkit-claim`
 attributes, also added to ID tokens), `email` + `email_verified` with `email`,
 `phone_number` + `phone_number_verified` with `phone` (when the user has a phone; also in ID tokens). It
 needs an access token IAMKit issued at `/oauth/token` with the `openid` scope

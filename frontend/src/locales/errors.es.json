@@ -510,7 +510,6 @@
   "machine users have no email": "Los usuarios máquina no tienen correo",
   "machine users have no password": "Los usuarios máquina no tienen contraseña",
   "machine users have no password_hash": "Los usuarios máquina no tienen password_hash",
-  "machine users have no phone, username or second factor": "Los usuarios máquina no tienen teléfono, nombre de usuario ni segundo factor",
   "machine users have no second factor": "Los usuarios máquina no tienen segundo factor",
   "machine users have no username": "Los usuarios máquina no tienen nombre de usuario",
   "management credential required": "Se requiere una credencial de administración",
@@ -1198,5 +1197,8 @@
   "{{0}}.{{1}} must be at most 500 characters": "{{0}}.{{1}} debe tener como máximo 500 caracteres",
   "{{0}}.{{1}} must not contain the NUL character": "{{0}}.{{1}} no debe contener el carácter NUL",
   "{{0}}: invalid argument": "{{0}}: argumento no válido",
-  "{{0}}_retention_seconds must be between {{1}} and the deployment ceiling of {{2}}, or null for the ceiling": "{{0}}_retention_seconds debe estar entre {{1}} y el máximo del despliegue de {{2}}, o ser null para usar ese máximo"
+  "{{0}}_retention_seconds must be between {{1}} and the deployment ceiling of {{2}}, or null for the ceiling": "{{0}}_retention_seconds debe estar entre {{1}} y el máximo del despliegue de {{2}}, o ser null para usar ese máximo",
+  "locale must be a language tag, e.g. es or pt-BR": "locale debe ser una etiqueta de idioma, por ejemplo es o pt-BR",
+  "machine users have no locale": "los usuarios máquina no tienen idioma",
+  "machine users have no phone, username, locale or second factor": "los usuarios máquina no tienen teléfono, nombre de usuario, idioma ni segundo factor"
 }

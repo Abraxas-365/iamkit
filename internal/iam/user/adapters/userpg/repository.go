@@ -73,7 +73,7 @@ func (r *Repository) Create(ctx context.Context, environment identity.Environmen
 	if !input.NoProfile() {
 		profile = string(input.Profile)
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO users(id,environment_id,email,name,password_hash,otp_enabled,avatar_url,username,home_organization_id,kind,external_id,email_verified,metadata,profile) VALUES($1,$2,nullif($3,''),$4,$5,$6,$7,nullif($8,''),$9,$10,nullif($11,''),$12,$13::jsonb,$14::jsonb)`, id, environment, input.Email, input.Name, hash, input.OTPEnabled, input.AvatarURL, input.Username, input.HomeOrganization, kind(input.Kind), input.ExternalID, input.EmailVerified, metadata, profile)
+	_, err = tx.ExecContext(ctx, `INSERT INTO users(id,environment_id,email,name,password_hash,otp_enabled,avatar_url,username,home_organization_id,kind,external_id,email_verified,metadata,profile,locale) VALUES($1,$2,nullif($3,''),$4,$5,$6,$7,nullif($8,''),$9,$10,nullif($11,''),$12,$13::jsonb,$14::jsonb,$15)`, id, environment, input.Email, input.Name, hash, input.OTPEnabled, input.AvatarURL, input.Username, input.HomeOrganization, kind(input.Kind), input.ExternalID, input.EmailVerified, metadata, profile, input.Locale)
 	if usernameTaken(err) {
 		return errx.Conflict("username is taken")
 	}
@@ -157,7 +157,7 @@ func (r *Repository) List(ctx context.Context, environment identity.EnvironmentI
 		return query.Paginated[user.User]{}, failure(err, "list users")
 	}
 	rows := []user.User{}
-	err := r.db.SelectContext(ctx, &rows, fmt.Sprintf("SELECT u.id,u.kind,coalesce(u.email,'') AS email,u.name,coalesce(u.username,'') AS username,coalesce(u.external_id,'') AS external_id,u.home_organization_id,u.avatar_url,u.active,%s AS state,u.last_signed_in_at %s ORDER BY u.name, u.id LIMIT %d OFFSET %d", stateSQL, base, page.Limit, page.Offset), args...)
+	err := r.db.SelectContext(ctx, &rows, fmt.Sprintf("SELECT u.id,u.kind,coalesce(u.email,'') AS email,u.name,coalesce(u.username,'') AS username,coalesce(u.external_id,'') AS external_id,u.home_organization_id,u.avatar_url,u.locale,u.active,%s AS state,u.last_signed_in_at %s ORDER BY u.name, u.id LIMIT %d OFFSET %d", stateSQL, base, page.Limit, page.Offset), args...)
 	if err != nil {
 		return query.Paginated[user.User]{}, failure(err, "list users")
 	}
@@ -165,7 +165,7 @@ func (r *Repository) List(ctx context.Context, environment identity.EnvironmentI
 }
 func (r *Repository) Find(ctx context.Context, environment identity.EnvironmentID, id identity.UserID) (user.User, error) {
 	var row user.User
-	err := r.db.GetContext(ctx, &row, `SELECT u.id,u.kind,coalesce(u.email,'') AS email,u.name,coalesce(u.username,'') AS username,coalesce(u.external_id,'') AS external_id,u.home_organization_id,u.avatar_url,u.active,u.email_verified,u.otp_enabled,u.phone,u.phone_verified,u.metadata,u.profile,u.failed_logins,CASE WHEN u.locked_until>now() THEN u.locked_until END AS locked_until,`+stateSQL+` AS state,u.last_signed_in_at,u.terms_accepted_at,u.password_change_required FROM users u WHERE u.environment_id=$1 AND u.id=$2`, environment, id)
+	err := r.db.GetContext(ctx, &row, `SELECT u.id,u.kind,coalesce(u.email,'') AS email,u.name,coalesce(u.username,'') AS username,coalesce(u.external_id,'') AS external_id,u.home_organization_id,u.avatar_url,u.locale,u.active,u.email_verified,u.otp_enabled,u.phone,u.phone_verified,u.metadata,u.profile,u.failed_logins,CASE WHEN u.locked_until>now() THEN u.locked_until END AS locked_until,`+stateSQL+` AS state,u.last_signed_in_at,u.terms_accepted_at,u.password_change_required FROM users u WHERE u.environment_id=$1 AND u.id=$2`, environment, id)
 	return row, failure(err, "find user")
 }
 
@@ -280,11 +280,12 @@ func (r *Repository) Update(ctx context.Context, m user.Mutation, id identity.Us
 	res, err := tx.ExecContext(ctx, `UPDATE users SET name=coalesce($3,name),active=coalesce($4,active),metadata=coalesce($5::jsonb,metadata),otp_enabled=coalesce($6,otp_enabled),
 		phone_verified=CASE WHEN $12::boolean IS NOT NULL THEN $12::boolean WHEN $7::text IS NULL OR $7::text=phone THEN phone_verified ELSE false END,phone=coalesce($7::text,phone),
 		avatar_url=coalesce($8::text,avatar_url),
+		locale=coalesce($14::text,locale),
 		username=CASE WHEN $9::text IS NULL THEN username ELSE nullif($9::text,'') END,
 		external_id=CASE WHEN $13::text IS NULL THEN external_id ELSE nullif($13::text,'') END,
 		home_organization_id=CASE WHEN $10::boolean THEN $11::uuid ELSE home_organization_id END
 		WHERE environment_id=$1 AND id=$2`, m.Environment, id, input.Name, input.Active, metadata, input.OTPEnabled, input.Phone, input.AvatarURL, input.Username,
-		input.HomeOrganization != nil, home, input.PhoneVerified, input.ExternalID)
+		input.HomeOrganization != nil, home, input.PhoneVerified, input.ExternalID, input.Locale)
 	if usernameTaken(err) {
 		return errx.Conflict("username is taken")
 	}

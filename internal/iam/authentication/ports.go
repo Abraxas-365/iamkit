@@ -128,8 +128,8 @@ type Mailer interface {
 }
 
 // Renderer writes the email for a message: the environment's brand
-// (Branding), language (message.Locale, else the brand's, else the
-// deployment default) and wording (Templates over DefaultCopy). A draft's
+// (Branding), language (message.Locale, else message.UserLocale, else the
+// brand's, else the deployment default) and wording (Templates over DefaultCopy). A draft's
 // set fields replace the saved wording and brand name, for previews. The
 // sender is left empty.
 type Renderer interface {
@@ -141,6 +141,13 @@ type Renderer interface {
 // zero (invitations into it).
 type Branding interface {
 	Brand(ctx context.Context, environment identity.EnvironmentID, organization identity.OrganizationID) (Brand, error)
+}
+
+// UserLocales reads the preferred language of the user a message goes to
+// ("" for nobody's address or a user without one).
+type UserLocales interface {
+	EmailLocale(ctx context.Context, environment identity.EnvironmentID, email string) (string, error)
+	UserLocale(ctx context.Context, environment identity.EnvironmentID, user identity.UserID) (string, error)
 }
 
 // Templates reads an environment's saved wording for one email in one
@@ -204,9 +211,9 @@ type SMSCommands interface {
 	DeleteSMSConfig(ctx context.Context, m Mutation) error
 	// TestSMS texts a test message and returns the attempt, delivered or not.
 	TestSMS(ctx context.Context, m Mutation, input SMSTestInput) (Attempt, error)
-	// SendSMS texts a code (purpose mfa or phone_verification) through the
-	// environment's provider and records the attempt.
-	SendSMS(ctx context.Context, environment identity.EnvironmentID, phone, purpose, code string) error
+	// SendSMS texts user a code (purpose mfa or phone_verification) in their
+	// language through the environment's provider and records the attempt.
+	SendSMS(ctx context.Context, environment identity.EnvironmentID, user identity.UserID, phone, purpose, code string) error
 }
 
 // SMSQueries reads an environment's SMS provider.

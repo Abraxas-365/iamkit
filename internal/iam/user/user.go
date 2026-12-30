@@ -33,9 +33,13 @@ type User struct {
 	OTPEnabled    bool   `json:"otp_enabled" db:"otp_enabled"`
 	// Phone is the user's number (E.164, "" when none); PhoneVerified once
 	// an SMS code sent to it was entered (SMS second factor).
-	Phone         string          `json:"phone" db:"phone"`
-	PhoneVerified bool            `json:"phone_verified" db:"phone_verified"`
-	Metadata      json.RawMessage `json:"metadata" db:"metadata"`
+	Phone         string `json:"phone" db:"phone"`
+	PhoneVerified bool   `json:"phone_verified" db:"phone_verified"`
+	// Locale is the user's preferred language, a BCP 47 tag ("" when
+	// unknown): the emails and texts IAMKit writes to them, and the OIDC
+	// locale claim.
+	Locale   string          `json:"locale" db:"locale"`
+	Metadata json.RawMessage `json:"metadata" db:"metadata"`
 	// Profile holds the attributes the environment's user schema describes.
 	Profile json.RawMessage `json:"profile" db:"profile"`
 	// FailedLogins counts wrong passwords in a row; LockedUntil is set while
@@ -129,6 +133,8 @@ type Create struct {
 	Password   string `json:"password"`
 	OTPEnabled bool   `json:"otp_enabled"`
 	AvatarURL  string `json:"avatar_url"`
+	// Locale is the preferred language (optional, see identity.Locale).
+	Locale string `json:"locale"`
 	// Username is optional (see identity.Username).
 	Username string `json:"username"`
 	// ExternalID is the user's identifier in the operator's system
@@ -176,6 +182,8 @@ func (c Create) Validate() error {
 			return errx.Validation("machine users have no password")
 		case c.Username != "":
 			return errx.Validation("machine users have no username")
+		case c.Locale != "":
+			return errx.Validation("machine users have no locale")
 		case c.OTPEnabled:
 			return errx.Validation("machine users have no second factor")
 		case strings.TrimSpace(c.PasswordHash) != "":
@@ -212,6 +220,9 @@ func (c Create) Validate() error {
 		return err
 	}
 	if _, err := identity.AvatarURL(c.AvatarURL); err != nil {
+		return err
+	}
+	if _, err := identity.Locale(c.Locale); err != nil {
 		return err
 	}
 	if c.Kind != KindMachine {
@@ -251,6 +262,8 @@ type Update struct {
 	PhoneVerified *bool `json:"phone_verified"`
 	// AvatarURL sets the picture ("" removes it).
 	AvatarURL *string `json:"avatar_url"`
+	// Locale sets the preferred language ("" clears it).
+	Locale *string `json:"locale"`
 	// Username sets the username ("" removes it).
 	Username *string `json:"username"`
 	// ExternalID sets the external ID; JSON null or "" removes it, an
@@ -300,6 +313,11 @@ func (u Update) Normalize() Update {
 		avatar := strings.TrimSpace(*u.AvatarURL)
 		u.AvatarURL = &avatar
 	}
+	if u.Locale != nil {
+		if locale, err := identity.Locale(*u.Locale); err == nil {
+			u.Locale = &locale
+		}
+	}
 	if u.Username != nil {
 		if username, err := identity.Username(*u.Username); err == nil {
 			u.Username = &username
@@ -324,6 +342,11 @@ func (u Update) Validate() error {
 	}
 	if u.AvatarURL != nil {
 		if _, err := identity.AvatarURL(*u.AvatarURL); err != nil {
+			return err
+		}
+	}
+	if u.Locale != nil {
+		if _, err := identity.Locale(*u.Locale); err != nil {
 			return err
 		}
 	}

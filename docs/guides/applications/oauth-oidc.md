@@ -100,7 +100,7 @@ make the provider's own session fresh by itself, so it asks and then checks:
 Standard OIDC libraries find these through discovery:
 
 - **UserInfo** — `GET /oauth/userinfo` with the OAuth access token returns
-  `sub`, `name`, `picture` and `preferred_username` (scope `profile`), `email`/`email_verified` (scope `email`),
+  `sub`, `name`, `picture`, `preferred_username` and `locale` (scope `profile`), `email`/`email_verified` (scope `email`),
   `phone_number`/`phone_number_verified` (scope `phone`, when the user has one),
   `environment_id` and `organization_id`.
 - **Introspection** — a resource server holding a *confidential* client of the

@@ -132,13 +132,14 @@ func (h *Handler) List(c *fiber.Ctx) error {
 		ExternalID       string                   `json:"external_id"`
 		HomeOrganization *identity.OrganizationID `json:"home_organization_id"`
 		AvatarURL        string                   `json:"avatar_url"`
+		Locale           string                   `json:"locale"`
 		Active           bool                     `json:"active"`
 		State            user.State               `json:"state"`
 		LastSignedInAt   *time.Time               `json:"last_signed_in_at"`
 	}
 	out := make([]summary, 0, len(users.Items))
 	for _, u := range users.Items {
-		out = append(out, summary{u.ID, u.Kind, u.Email, u.Name, u.Username, u.ExternalID, u.HomeOrganization, u.AvatarURL, u.Active, u.State, u.LastSignedInAt})
+		out = append(out, summary{u.ID, u.Kind, u.Email, u.Name, u.Username, u.ExternalID, u.HomeOrganization, u.AvatarURL, u.Locale, u.Active, u.State, u.LastSignedInAt})
 	}
 	return c.JSON(query.Paginated[summary]{Items: out, Page: users.Page})
 }

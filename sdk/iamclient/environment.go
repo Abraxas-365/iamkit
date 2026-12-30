@@ -122,6 +122,9 @@ type User struct {
 	ExternalID string `json:"external_id,omitempty"`
 	// AvatarURL is an https URL to the user's picture ("" when none).
 	AvatarURL string `json:"avatar_url,omitempty"`
+	// Locale is the user's preferred language, a tag such as "es" or "pt-BR"
+	// ("" when unknown).
+	Locale string `json:"locale,omitempty"`
 	// Phone is the user's number in E.164 ("" when none); PhoneVerified
 	// once the user entered a code texted to it or an operator marked it.
 	Phone         string `json:"phone,omitempty"`
@@ -164,6 +167,9 @@ type CreateUser struct {
 	Password   string `json:"password"`
 	// AvatarURL is an https URL to the user's picture (optional).
 	AvatarURL string `json:"avatar_url,omitempty"`
+	// Locale is the preferred language, a tag such as "es" or "pt-BR"
+	// (optional): emails and texts IAMKit writes, the OIDC locale claim.
+	Locale string `json:"locale,omitempty"`
 	// Username is optional: lowercase letters, digits, ".", "_" or "-",
 	// unique in the environment; users may sign in with it.
 	Username string `json:"username,omitempty"`

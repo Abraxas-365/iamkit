@@ -74,6 +74,8 @@ type EmailChanged struct {
 // EmailAccount is what decides whether a user may change their own email.
 type EmailAccount struct {
 	Email string `db:"email"`
+	// Locale is their preferred language ("" when unknown).
+	Locale string `db:"locale"`
 	// OwnSession: the session is the user's own sign-in to one of the
 	// environment's applications, not one a third party (a protected
 	// resource's client, or an OAuth client that is external, made from a

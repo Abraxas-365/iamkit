@@ -74,7 +74,7 @@ func (a *Account) StartEmailChange(ctx context.Context, token authentication.Tok
 	if err = tx.Commit(); err != nil {
 		return out, err
 	}
-	message := authentication.Message{Email: email, Purpose: authentication.PurposeEmailVerification, Code: code, Locale: i18n.Match(input.Locale)}
+	message := authentication.Message{Email: email, Purpose: authentication.PurposeEmailVerification, Code: code, Locale: i18n.Match(input.Locale), UserLocale: account.Locale}
 	s.deliverLater(ctx, token.EnvironmentID, message, "environment", token.EnvironmentID, "purpose", message.Purpose)
 	out.Destination, out.ExpiresAt = identity.MaskEmail(email), next.Expires.UTC()
 	return out, nil
@@ -128,7 +128,7 @@ func (a *Account) ConfirmEmailChange(ctx context.Context, token authentication.T
 	if account.Email != "" {
 		now := time.Now()
 		notice := authentication.Message{Email: account.Email, Purpose: authentication.PurposeEmailChanged, NewEmail: identity.MaskEmail(pending.Email),
-			OccurredAt: &now, Locale: i18n.Match(input.Locale)}
+			OccurredAt: &now, Locale: i18n.Match(input.Locale), UserLocale: account.Locale}
 		s.deliverLater(ctx, token.EnvironmentID, notice, "environment", token.EnvironmentID, "purpose", notice.Purpose)
 	}
 	return out, nil

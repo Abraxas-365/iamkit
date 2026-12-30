@@ -23,12 +23,13 @@ import { OWNER, useAdmin } from './context'
 import type { Page } from './session'
 import { portalSource } from './source'
 import { rich, t } from '@/lib/i18n'
+import { languageField, languageHint } from '@/lib/languages'
 
 // Wire shapes of /organizations/:organization/admin (see
 // docs/guides/organizations/organization-administration.md).
 interface Organization { id: string; name: string; mfa_required: boolean; mfa_for_federated: boolean; allow_password: boolean; allow_email_code: boolean; allow_social: boolean; allow_passkey: boolean; domain_join?: boolean; domain_join_group_id?: string }
 interface Member { user_id: string; user_name: string; user_email: string; active: boolean; sso_bypass: boolean }
-interface User { id: string; name: string; email: string; username: string; external_id?: string; avatar_url: string; state: string; active: boolean; phone: string }
+interface User { id: string; name: string; email: string; username: string; external_id?: string; avatar_url: string; locale?: string; state: string; active: boolean; phone: string }
 interface Role { id: string; name: string; resource_id: string; resource_name: string; permissions: string[]; system_role?: string }
 interface Assignment { role_id: string; role_name: string; resource_name: string }
 interface Invitation { id: string; email: string; inviter: string; status: string; expires_at: string; created_at: string }
@@ -197,11 +198,11 @@ export function UsersPage() {
         ]} /> : null,
       ])} />
     {creating && <FormDialog title={t('Create user')} description={t('The user joins your organization. Without a password they sign in with an email code or your SSO.')} submitLabel={t('Create')} success={t('User created')} onClose={() => setCreating(false)}
-      fields={[{ name: 'email', label: t('Email'), type: 'email' }, { name: 'name', label: t('Name') }, { name: 'username', label: t('Username'), optional: true }, { name: 'password', label: t('Password'), type: 'password', optional: true }]}
-      submit={async d => { await client.post('/users', { email: d.email, name: d.name, username: d.username || undefined, password: d.password || undefined }); list.reload() }} />}
+      fields={[{ name: 'email', label: t('Email'), type: 'email' }, { name: 'name', label: t('Name') }, { name: 'username', label: t('Username'), optional: true }, { name: 'password', label: t('Password'), type: 'password', optional: true }, languageField()]}
+      submit={async d => { await client.post('/users', { email: d.email, name: d.name, username: d.username || undefined, password: d.password || undefined, locale: d.locale || undefined }); list.reload() }} />}
     {editing && <FormDialog title={t('Edit {{email}}', { email: editing.email })} description={t('Changes apply everywhere the user signs in.')} onClose={() => setEditing(null)} success={t('User updated')}
-      fields={[{ name: 'name', label: t('Name'), value: editing.name }, { name: 'username', label: t('Username'), value: editing.username, optional: true }, { name: 'avatar_url', label: t('Avatar URL'), value: editing.avatar_url, optional: true, hint: t('An https link to an image.') }]}
-      submit={async d => { await client.patch(`/users/${editing.id}`, { name: d.name, username: d.username, avatar_url: d.avatar_url }); list.reload() }} />}
+      fields={[{ name: 'name', label: t('Name'), value: editing.name }, { name: 'username', label: t('Username'), value: editing.username, optional: true }, { name: 'avatar_url', label: t('Avatar URL'), value: editing.avatar_url, optional: true, hint: t('An https link to an image.') }, languageField(editing.locale)]}
+      submit={async d => { await client.patch(`/users/${editing.id}`, { name: d.name, username: d.username, avatar_url: d.avatar_url, locale: d.locale }); list.reload() }} />}
   </>
 }
 
@@ -227,8 +228,8 @@ export function InvitationsPage() {
         ]} /> : null,
       ])} />
     {inviting && <FormDialog title={t('Invite someone')} description={t('They receive a link to join your organization.')} submitLabel={t('Invite')} success={t('Invitation created')} onClose={() => setInviting(false)}
-      fields={[{ name: 'email', label: t('Email'), type: 'email' }, ...(can('iam:org:roles:assign') ? [{ name: 'role_id', label: t('Role'), type: 'select' as const, optional: true, source: { ...portalSource(client, '/roles', roleOption), placeholder: t('No role') } }] : [])]}
-      submit={async d => { setIssued(await client.post<Issued>('/invitations', { email: d.email, role_ids: d.role_id ? [d.role_id] : [] })); list.reload() }} />}
+      fields={[{ name: 'email', label: t('Email'), type: 'email' }, ...(can('iam:org:roles:assign') ? [{ name: 'role_id', label: t('Role'), type: 'select' as const, optional: true, source: { ...portalSource(client, '/roles', roleOption), placeholder: t('No role') } }] : []), { ...languageField(), hint: languageHint.invitation() }]}
+      submit={async d => { setIssued(await client.post<Issued>('/invitations', { email: d.email, role_ids: d.role_id ? [d.role_id] : [], locale: d.locale || undefined })); list.reload() }} />}
   </>
 }
 

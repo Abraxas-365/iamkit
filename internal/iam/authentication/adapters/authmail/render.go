@@ -82,7 +82,7 @@ func (r Renderer) Render(ctx context.Context, m authentication.Message, draft au
 	if draft.AppName != nil {
 		brand.Name = *draft.AppName
 	}
-	locale := i18n.Negotiate(brand.Languages, m.Locale, brand.Locale, r.Locale)
+	locale := i18n.Negotiate(brand.Languages, m.Locale, m.UserLocale, brand.Locale, r.Locale)
 	wording := authentication.DefaultCopy(m.Purpose, locale)
 	switch {
 	case draft.Copy != nil:

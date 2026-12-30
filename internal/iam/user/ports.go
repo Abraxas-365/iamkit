@@ -122,10 +122,10 @@ type PhoneRepository interface {
 	RemovePhone(ctx context.Context, m Mutation, user identity.UserID) error
 }
 
-// SMS texts a code through the environment's SMS provider (implemented by
-// the authentication module).
+// SMS texts a user a code through the environment's SMS provider
+// (implemented by the authentication module).
 type SMS interface {
-	SendSMS(ctx context.Context, environment identity.EnvironmentID, phone, purpose, code string) error
+	SendSMS(ctx context.Context, environment identity.EnvironmentID, user identity.UserID, phone, purpose, code string) error
 }
 
 // CodeHasher hashes verification codes.
@@ -147,8 +147,9 @@ type Queries interface {
 	// it as stored.
 	SignupProfile(ctx context.Context, environment identity.EnvironmentID, profile json.RawMessage) (json.RawMessage, error)
 	// Claims returns the claims of the user keyed by claim name: for the
-	// profile scope picture (the avatar), preferred_username (when set) and
-	// the x-iamkit-claim properties of the profile; for the phone scope
+	// profile scope picture (the avatar), preferred_username and locale
+	// (when set) and the x-iamkit-claim properties of the profile, which may
+	// replace locale; for the phone scope
 	// phone_number and phone_number_verified (when a number is set).
 	Claims(ctx context.Context, environment identity.EnvironmentID, user identity.UserID, scopes []string) (map[string]json.RawMessage, error)
 	// ProfileClaims returns the x-iamkit-claim properties of the user's

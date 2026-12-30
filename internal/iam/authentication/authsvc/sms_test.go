@@ -129,7 +129,7 @@ func TestSendSMS(t *testing.T) {
 	sender := &recordSMS{}
 	s := NewSMSService(repo, sender.factory, prefixCipher{}, nil, "es")
 	ctx := context.Background()
-	if err := s.SendSMS(ctx, env, "+15551234567", authentication.SMSPurposeMFA, "123456"); err != nil {
+	if err := s.SendSMS(ctx, env, identity.NewUserID(), "+15551234567", authentication.SMSPurposeMFA, "123456"); err != nil {
 		t.Fatal(err)
 	}
 	got := sender.sent[0]
@@ -139,12 +139,12 @@ func TestSendSMS(t *testing.T) {
 	if a := repo.attempts[0]; !a.Delivered || a.Purpose != "mfa" || a.Source != authentication.SourceEnvironment {
 		t.Fatalf("attempt %+v", a)
 	}
-	if err := s.SendSMS(ctx, env, "+15551234567", "login", "1"); err == nil {
+	if err := s.SendSMS(ctx, env, identity.NewUserID(), "+15551234567", "login", "1"); err == nil {
 		t.Fatal("email purpose texted")
 	}
 
 	sender.err = authentication.SMSRejected(400)
-	if err := s.SendSMS(ctx, env, "+15551234567", authentication.SMSPurposePhone, "654321"); err == nil {
+	if err := s.SendSMS(ctx, env, identity.NewUserID(), "+15551234567", authentication.SMSPurposePhone, "654321"); err == nil {
 		t.Fatal("rejection swallowed")
 	}
 	if a := repo.attempts[1]; a.Delivered || a.Reason != "SMS provider rejected the request" || a.Status == nil || *a.Status != 400 {
@@ -164,7 +164,47 @@ func TestSendSMS(t *testing.T) {
 
 	repo.cfg = nil
 	var e *errx.Error
-	if err := s.SendSMS(ctx, env, "+15551234567", "mfa", "1"); !errx.As(err, &e) || e.Code != authentication.CodeSMSUnavailable {
+	if err := s.SendSMS(ctx, env, identity.NewUserID(), "+15551234567", "mfa", "1"); !errx.As(err, &e) || e.Code != authentication.CodeSMSUnavailable {
 		t.Fatalf("unconfigured: %v", err)
+	}
+}
+
+// userLocales answers one language for everybody.
+type userLocales struct {
+	locale string
+	err    error
+}
+
+func (u userLocales) EmailLocale(context.Context, identity.EnvironmentID, string) (string, error) {
+	return u.locale, u.err
+}
+
+func (u userLocales) UserLocale(context.Context, identity.EnvironmentID, identity.UserID) (string, error) {
+	return u.locale, u.err
+}
+
+// A text is in the user's language; an unknown one, or a failed lookup,
+// leaves the deployment's and never stops the code.
+func TestSendSMSInUserLanguage(t *testing.T) {
+	env := identity.NewEnvironmentID()
+	for _, c := range []struct {
+		locales userLocales
+		want    string
+	}{
+		{userLocales{locale: "es-PE"}, "123456 es tu código"},
+		{userLocales{locale: "qu"}, "123456 is your"},
+		{userLocales{}, "123456 is your"},
+		{userLocales{err: errx.Internal("database down")}, "123456 is your"},
+	} {
+		repo := &memSMS{cfg: &authentication.SMSConfig{EnvironmentID: env, Provider: "twilio"}, sealed: "sealed:tok"}
+		sender := &recordSMS{}
+		s := NewSMSService(repo, sender.factory, prefixCipher{}, nil, "en")
+		s.SetUserLocales(c.locales)
+		if err := s.SendSMS(context.Background(), env, identity.NewUserID(), "+15551234567", authentication.SMSPurposeMFA, "123456"); err != nil {
+			t.Fatal(err)
+		}
+		if body := sender.sent[0].Body; !strings.HasPrefix(body, c.want) {
+			t.Errorf("%+v: body %q, want %q…", c.locales, body, c.want)
+		}
 	}
 }

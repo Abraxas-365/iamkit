@@ -50,6 +50,7 @@ type importUser struct {
 	HomeOrg       string          `json:"home_organization_id,omitempty"`
 	OTPEnabled    bool            `json:"otp_enabled,omitempty"`
 	AvatarURL     string          `json:"avatar_url,omitempty"`
+	Locale        string          `json:"locale,omitempty"`
 }
 
 // importItem is one input row. Row is its position in the input (see
@@ -117,7 +118,8 @@ user's next successful password sign-in.
 Sources (--from):
   iamkit    JSON array or JSON Lines of the user create shape (default):
             email, name, username, external_id, password_hash, email_verified,
-            metadata, profile, home_organization_id, otp_enabled, avatar_url
+            metadata, profile, home_organization_id, otp_enabled, avatar_url,
+            locale
   auth0     Auth0 bulk export, JSON Lines. passwordHash (bcrypt) and
             custom_password_hash are used when already in a supported format.
             --metadata keeps user_metadata/app_metadata under the metadata keys
